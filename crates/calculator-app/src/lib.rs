@@ -10,6 +10,7 @@ use eframe::egui::{self, Color32, Vec2};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 mod language;
+mod review;
 pub use language::Language;
 use language::Text;
 
@@ -322,6 +323,8 @@ pub struct CalculatorApp {
     /// Place history to the right of the keypad in landscape.
     pub history_right: bool,
     #[serde(skip)]
+    review: review::Review,
+    #[serde(skip)]
     settings_open: bool,
     #[serde(skip)]
     settings_tab: settings::SettingsTab,
@@ -349,6 +352,7 @@ impl Default for CalculatorApp {
             sound: false,
             haptics: false,
             history_right: true,
+            review: Default::default(),
             settings_open: false,
             settings_tab: settings::SettingsTab::default(),
             dirty: false,
@@ -413,9 +417,10 @@ impl CalculatorApp {
     /// Apply a calculator action and trigger enabled feedback when accepted.
     pub fn dispatch(&mut self, action: Action) {
         if matches!(action, Action::Mode(_)) {
+            self.review.scroll = None;
             self.touch.cancel();
         }
-        if self.calculator.apply(action) {
+        if self.record_action(action) {
             self.dirty = true;
             if self.sound {
                 crate::feedback::click();
@@ -426,6 +431,13 @@ impl CalculatorApp {
         }
     }
     fn keyboard(&mut self, ctx: &egui::Context) {
+        if self.review.open {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.review.edit.take().is_none()
+            {
+                self.review.open = false;
+            }
+            return;
+        }
         let events = ctx.input(|i| i.events.clone());
         for event in events {
             if let egui::Event::Key {
@@ -483,7 +495,7 @@ impl CalculatorApp {
     }
     fn touch_input(&mut self, events: &[egui::Event]) {
         self.touch.begin_frame();
-        if self.settings_open {
+        if self.settings_open || self.review.open {
             self.touch.cancel();
             return;
         }
@@ -680,9 +692,23 @@ impl CalculatorApp {
             );
         });
     }
-    fn tape(&self, ui: &mut egui::Ui, height: f32) {
-        egui::ScrollArea::vertical()
-            .id_salt("tape")
+    fn tape(&mut self, ui: &mut egui::Ui, height: f32) {
+        let mut scroll = egui::ScrollArea::vertical().id_salt((
+            "tape",
+            self.calculator.mode as usize,
+            self.review.open,
+        ));
+        if let Some((open, offset, bottom)) = self.review.scroll
+            && !open
+            && self.review.open
+        {
+            scroll = scroll.vertical_scroll_offset(if bottom {
+                self.calculator.state().steps.len() as f32 * 34.
+            } else {
+                offset
+            });
+        }
+        let output = scroll
             .auto_shrink([false, false])
             .max_height(height)
             .min_scrolled_height(height)
@@ -744,6 +770,63 @@ impl CalculatorApp {
                         Vec2::new(ui.available_width(), row_height),
                         egui::Sense::hover(),
                     );
+                    if self.review.open
+                        && let Step::Value { value, scalar, .. } = step
+                    {
+                        let timeline = &mut self.review.modes[self.calculator.mode as usize];
+                        let checked = timeline.checked.contains(&i);
+                        let check = egui::Rect::from_min_size(rect.min, Vec2::splat(32.));
+                        let response =
+                            ui.interact(check, ui.id().with(("check", i)), egui::Sense::click());
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Checkbox,
+                                true,
+                                checked,
+                                format!("{} {number}", self.language.text(Text::Checked)),
+                            )
+                        });
+                        icons::paint(
+                            ui,
+                            check.center(),
+                            21.,
+                            if checked {
+                                icons::Icon::Checked
+                            } else {
+                                icons::Icon::Square
+                            },
+                            if checked {
+                                self.theme.accent()
+                            } else {
+                                ui.visuals().weak_text_color()
+                            },
+                        );
+                        if response.clicked() {
+                            if !checked {
+                                timeline.checked.insert(i);
+                            } else {
+                                timeline.checked.remove(&i);
+                            }
+                        }
+                        rect.min.x += 34.;
+                        if ui
+                            .interact(rect, ui.id().with(("edit", i)), egui::Sense::click())
+                            .on_hover_text(self.language.text(Text::Edit))
+                            .clicked()
+                        {
+                            let raw = if self.calculator.mode == Mode::Time && !scalar {
+                                self.calculator.label(*value, false).replace(' ', "")
+                            } else {
+                                value.to_string()
+                            };
+                            self.review.edit = Some(review::Edit {
+                                index: i,
+                                raw,
+                                number,
+                                invalid: false,
+                            });
+                        }
+                    }
                     let base_left = rect.left();
                     let visible_depth = depth.min(8);
                     let indentation =
@@ -852,6 +935,12 @@ impl CalculatorApp {
                     }
                 }
             });
+        let offset = output.state.offset.y;
+        self.review.scroll = Some((
+            self.review.open,
+            offset,
+            offset + output.inner_rect.height() >= output.content_size.y - 1.,
+        ));
     }
     fn mode_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
         ui.painter().rect_filled(rect, 16.0, self.theme.panel());
@@ -916,7 +1005,7 @@ impl CalculatorApp {
         let response = ui.put(
             r,
             buttons::PressButton::new(
-                "i",
+                "",
                 r.size(),
                 self.theme.surface(),
                 ui.visuals().text_color(),
@@ -924,6 +1013,20 @@ impl CalculatorApp {
             .font(bold_font(19.0))
             .radius(100.0),
         );
+        icons::paint(
+            ui,
+            buttons::face_center(ui, &response),
+            info_width.min(23.),
+            icons::Icon::Info,
+            ui.visuals().text_color(),
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                true,
+                self.language.text(Text::InformationSettings),
+            )
+        });
         if response
             .on_hover_text(self.language.text(Text::InformationSettings))
             .clicked()
@@ -951,8 +1054,9 @@ impl CalculatorApp {
             true,
             egui::Align::Max,
         );
+        self.history_buttons(ui, value_rect);
         let undo_rect = egui::Rect::from_center_size(
-            egui::pos2(value_rect.left() - 23.0, r.center().y),
+            egui::pos2(value_rect.left() - 91.0, r.center().y),
             Vec2::splat(34.0),
         );
         let undo = ui.put(
@@ -1051,6 +1155,18 @@ impl CalculatorApp {
             Vec2::new(rect.width() - 16.0, metrics.display_height),
         );
         let text = self.current_text();
+        if ui
+            .interact(
+                display_rect,
+                ui.id().with("copy-display"),
+                egui::Sense::click(),
+            )
+            .clicked()
+            && !self.calculator.state().error
+        {
+            ui.ctx().copy_text(text.clone());
+            self.message(ui.ctx(), self.language.text(Text::ValueCopied).into());
+        }
         paint_text(
             ui,
             display_rect,
@@ -1105,6 +1221,10 @@ impl CalculatorApp {
             ui.min_rect().min + Vec2::new((width - size.x) * 0.5, (height - size.y) * 0.5),
             size,
         );
+        if self.review.open {
+            self.review_panel(ui, ui.max_rect(), &metrics);
+            return;
+        }
         if metrics.landscape {
             let column_width = (rect.width() - 16.0) * 0.5;
             let left = egui::Rect::from_min_size(rect.min, Vec2::new(column_width, rect.height()));
@@ -1246,6 +1366,7 @@ impl eframe::App for CalculatorApp {
                 let height = ui.available_height();
                 self.calculator_ui(ui, width, height);
             });
+        self.review_overlay(ctx);
         self.settings(ctx);
         self.apply_language();
         #[cfg(target_arch = "wasm32")]

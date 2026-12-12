@@ -234,3 +234,40 @@ test.describe('language preferences',()=>{
   await expect(page.locator('#update')).toHaveAttribute('aria-label','Neue Version verfügbar · jetzt aktualisieren');
  });
 });
+
+test('review, revise, undo, redo and download the time tape',async({page})=>{
+ await page.setViewportSize({width:390,height:780});
+ await ready(page);
+ // egui resolves pointer targets against the preceding rendered frame.
+ const rendered=()=>page.evaluate(()=>new Promise(resolve=>{
+  requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+ }));
+ const tap=async(x,y)=>{
+  await rendered();
+  await page.mouse.click(x,y,{delay:45});
+  await rendered();
+ };
+ const status=page.locator('#calculator-status');
+ await page.keyboard.type('130+45=');
+ await expect(status).toContainText('2:15');
+ await tap(240,253);
+ await page.keyboard.type('99');
+ await expect(status).toContainText('2:15');
+ await tap(34,130);
+ await tap(335,97);
+ await tap(150,390);
+ await page.keyboard.press('Control+a');
+ await page.keyboard.type('2:15');
+ await tap(250,425);
+ await expect(status).toContainText('3:00');
+ await tap(173,742);
+ await expect(status).toContainText('2:15');
+ await tap(207,742);
+ await expect(status).toContainText('3:00');
+ const download=page.waitForEvent('download',{timeout:5000});
+ await tap(350,26);
+ const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
+ expect(csv).toContain('2;value;add;2700;seconds;true;0:45');
+ expect(csv).toContain('3;subtotal;;10800;seconds;false;3:00');
+ await page.keyboard.press('Escape');
+});

@@ -357,6 +357,7 @@ pub fn evaluate(steps: &[Step]) -> f64 {
         f64::NAN
     }
 }
+mod revision;
 impl ModeState {
     fn active_expression(&self) -> &[Step] {
         let start = self
@@ -429,7 +430,8 @@ impl Calculator {
             &self.number
         }
     }
-    fn state_mut(&mut self) -> &mut ModeState {
+    /// Access the active mode for snapshot restoration.
+    pub fn state_mut(&mut self) -> &mut ModeState {
         if self.mode == Mode::Time {
             &mut self.time
         } else {

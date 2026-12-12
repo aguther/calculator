@@ -15,6 +15,18 @@ system or browser locale; a manual choice in Settings is saved on the device.
 Calculations and preferences stay on the device: no telemetry or synchronization.
 Inputs are limited to 64 characters and history to 1,000 entries.
 
+### Reviewing calculations
+
+Use the expand icon next to undo and redo to review the tape. Tick individual
+values to check them, or select a value to edit or delete it. Edits recompute
+later subtotals. Escape closes the editor or returns to the keypad. The CSV
+button exports committed rows, including operators, seconds, formatted durations,
+and check marks. Desktop exports go to Downloads (home directory if absent).
+The browser uses its normal download settings.
+
+Tap the display to copy it. Check marks and up to 100 undo/redo
+snapshots per mode are session-only. The calculation itself remains saved.
+
 ## Run locally
 
 Rustup installs the pinned toolchain and WASM target from `rust-toolchain.toml`.

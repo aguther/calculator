@@ -1,11 +1,41 @@
 //! Original Lucide SVG geometry, rendered identically on desktop and WASM.
 use eframe::egui::{self, Color32, Vec2};
 pub enum Icon {
+    Redo,
+    Expand,
+    Collapse,
+    Square,
+    Checked,
+    Info,
     Undo,
     Delete,
 }
 pub fn paint(ui: &egui::Ui, center: egui::Pos2, size: f32, icon: Icon, color: Color32) {
     let (uri, svg) = match icon {
+        Icon::Redo => (
+            "bytes://lucide-redo-2.svg",
+            include_str!("../../../assets/icons/redo-2.svg"),
+        ),
+        Icon::Expand => (
+            "bytes://lucide-maximize.svg",
+            include_str!("../../../assets/icons/maximize.svg"),
+        ),
+        Icon::Collapse => (
+            "bytes://lucide-minimize.svg",
+            include_str!("../../../assets/icons/minimize.svg"),
+        ),
+        Icon::Square => (
+            "bytes://lucide-square.svg",
+            include_str!("../../../assets/icons/square.svg"),
+        ),
+        Icon::Checked => (
+            "bytes://lucide-square-check.svg",
+            include_str!("../../../assets/icons/square-check.svg"),
+        ),
+        Icon::Info => (
+            "bytes://lucide-info.svg",
+            include_str!("../../../assets/icons/info.svg"),
+        ),
         Icon::Undo => (
             "bytes://lucide-undo-2.svg",
             include_str!("../../../assets/icons/undo-2.svg"),
