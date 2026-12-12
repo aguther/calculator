@@ -270,4 +270,10 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  expect(csv).toContain('2;value;add;2700;seconds;true;0:45');
  expect(csv).toContain('3;subtotal;;10800;seconds;false;3:00');
  await page.keyboard.press('Escape');
+ await tap(335,380);
+ await expect(status).toContainText('3 h');
+ await tap(335,380);
+ await expect(status).toContainText('180 min');
+ await tap(335,380);
+ await expect(status).toContainText('3:00');
 });

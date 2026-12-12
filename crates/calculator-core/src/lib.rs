@@ -117,6 +117,12 @@ pub enum Action {
     ClearEntry,
     /// Reverse the latest tape action or pending edit.
     Undo,
+    /// Toggle the operand sign.
+    Sign,
+    /// Apply a percentage.
+    Percent,
+    /// Frontend duration format shortcut.
+    CycleTime,
     /// Switch modes without losing either calculation.
     Mode(Mode),
 }
@@ -128,6 +134,8 @@ impl Action {
             ':' | '.' | ',' => Self::Separator,
             '+' | '-' | '*' | '/' => Self::Operator(c),
             '=' | '\n' => Self::Equals,
+            '%' => Self::Percent,
+            '±' => Self::Sign,
             '(' => Self::Open,
             ')' => Self::Close,
             _ => return None,
@@ -395,6 +403,7 @@ impl ModeState {
     }
     fn can_finish_expression(&self) -> bool {
         !self.error
+            && self.entry != "-"
             && !self.result
             && (!self.entry.is_empty()
                 || matches!(
@@ -450,9 +459,26 @@ impl Calculator {
             format_number(value)
         }
     }
+    /// The displayed duration, excluding multipliers.
+    pub fn duration(&self) -> Option<f64> {
+        let s = self.state();
+        if self.mode != Mode::Time || s.error || s.entry == "-" {
+            return None;
+        }
+        if s.result || s.entry.is_empty() {
+            return Some(self.total());
+        }
+        if matches!(s.next_operator(), Some('*' | '/')) && !s.entry.contains(':') {
+            return None;
+        }
+        Some(parse_time(&s.entry))
+    }
     /// Formats the current entry or canonical English error for the frontend.
     pub fn current_text(&self) -> String {
         let state = self.state();
+        if state.entry == "-" {
+            return "−".into();
+        }
         if state.error {
             return "Undefined".into();
         }
@@ -471,6 +497,13 @@ impl Calculator {
             .chars()
             .take_while(|c| c.is_ascii_digit() || *c == '-')
             .collect();
+        if integer_prefix.starts_with('-') && integer_prefix[1..].bytes().all(|b| b == b'0') {
+            return if state.entry.contains('.') {
+                format!("-0.{fractional_part}")
+            } else {
+                "-0".into()
+            };
+        }
         let value = integer_prefix.parse::<f64>().unwrap_or(0.0);
         let mut display_text = group_digit_runs(ryu_js::Buffer::new().format(value));
         if state.entry.contains('.') {
@@ -533,7 +566,79 @@ impl Calculator {
             return false;
         }
         let state = self.state_mut();
+        if state.entry == "-"
+            && matches!(
+                action,
+                Action::Equals | Action::Operator(_) | Action::Close | Action::Open
+            )
+        {
+            return false;
+        }
         match action {
+            Action::CycleTime => return false,
+            Action::Sign | Action::Percent if state.result => {
+                if matches!(action, Action::Percent) && mode != Mode::Number {
+                    return false;
+                }
+                let (op, value) = if matches!(action, Action::Sign) {
+                    ('*', -1.)
+                } else {
+                    ('/', 100.)
+                };
+                state.steps.push(Step::Value {
+                    op: Some(op),
+                    value,
+                    scalar: mode == Mode::Time,
+                });
+                let result = evaluate(&state.steps);
+                state.steps.push(Step::Sum(result));
+                state.entry = entry_from_value(result, mode);
+            }
+            Action::Sign => {
+                if state.error || !state.can_start_operand() {
+                    return false;
+                }
+                if state.entry.starts_with('-') {
+                    state.entry.remove(0);
+                } else {
+                    state.entry.insert(0, '-');
+                }
+            }
+            Action::Percent => {
+                if mode != Mode::Number || state.error {
+                    return false;
+                }
+                let Ok(value) = state.entry.parse::<f64>() else {
+                    return false;
+                };
+                let mut base = 1.;
+                if matches!(state.pending, Some('+' | '-')) {
+                    let mut depth = 0;
+                    let mut start = 0;
+                    for (i, step) in state.steps.iter().enumerate().rev() {
+                        match step {
+                            Step::Close => depth += 1,
+                            Step::Open(_) if depth == 0 => {
+                                start = i + 1;
+                                break;
+                            }
+                            Step::Open(_) => depth -= 1,
+                            Step::Sum(_) => break,
+                            _ => {}
+                        }
+                    }
+                    base = evaluate(&state.steps[start..]);
+                }
+                let result = if (base * value).is_finite() {
+                    base * value / 100.
+                } else {
+                    base * (value / 100.)
+                };
+                if !result.is_finite() {
+                    return false;
+                }
+                state.entry = result.to_string();
+            }
             Action::Digit(c) => {
                 if !c.is_ascii_digit() {
                     return false;
@@ -575,7 +680,7 @@ impl Calculator {
                     if state.entry.contains('.') {
                         return false;
                     }
-                    if state.entry.is_empty() {
+                    if state.entry.is_empty() || state.entry == "-" {
                         state.entry.push('0');
                     }
                     state.entry.push('.');

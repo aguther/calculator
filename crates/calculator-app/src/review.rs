@@ -26,6 +26,7 @@ pub(super) struct Review {
     pub scroll: Option<(bool, f32, bool)>,
     pub edit: Option<Edit>,
     pub modes: [Timeline; 2],
+    pub format: u8,
     message: Option<(String, f64)>,
 }
 pub(super) struct Edit {
@@ -35,9 +36,24 @@ pub(super) struct Edit {
     pub invalid: bool,
 }
 impl CalculatorApp {
+    pub(super) fn duration_text(&self) -> Option<String> {
+        if self.review.format == 0 {
+            return None;
+        }
+        let value = self.calculator.duration()?;
+        match self.review.format {
+            1 => Some(format!("{} h", format_number(value / 3600.))),
+            2 => Some(format!("{} min", format_number(value / 60.))),
+            _ => None,
+        }
+    }
     pub(super) fn record_action(&mut self, action: Action) -> bool {
         if matches!(action, Action::Mode(_)) {
             return self.calculator.apply(action);
+        }
+        if matches!(action, Action::CycleTime) {
+            self.review.format = (self.review.format + 1) % 3;
+            return true;
         }
         let t = &mut self.review.modes[self.calculator.mode as usize];
         let old = (self.calculator.state().clone(), t.checked.clone());

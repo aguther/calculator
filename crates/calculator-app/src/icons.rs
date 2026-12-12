@@ -4,6 +4,9 @@ pub enum Icon {
     Redo,
     Expand,
     Collapse,
+    Cycle,
+    Sign,
+    Percent,
     Square,
     Checked,
     Info,
@@ -23,6 +26,18 @@ pub fn paint(ui: &egui::Ui, center: egui::Pos2, size: f32, icon: Icon, color: Co
         Icon::Collapse => (
             "bytes://lucide-minimize.svg",
             include_str!("../../../assets/icons/minimize.svg"),
+        ),
+        Icon::Cycle => (
+            "bytes://lucide-arrow-right-left.svg",
+            include_str!("../../../assets/icons/arrow-right-left.svg"),
+        ),
+        Icon::Sign => (
+            "bytes://lucide-diff.svg",
+            include_str!("../../../assets/icons/diff.svg"),
+        ),
+        Icon::Percent => (
+            "bytes://lucide-percent.svg",
+            include_str!("../../../assets/icons/percent.svg"),
         ),
         Icon::Square => (
             "bytes://lucide-square.svg",

@@ -389,7 +389,8 @@ impl CalculatorApp {
         if self.calculator.state().error {
             self.language.text(Text::Undefined).into()
         } else {
-            self.calculator.current_text()
+            self.duration_text()
+                .unwrap_or_else(|| self.calculator.current_text())
         }
     }
 
@@ -572,7 +573,10 @@ impl CalculatorApp {
             .touch
             .is_pressed_at(ui.next_widget_position() + size * 0.5);
         let button = buttons::PressButton::new(
-            if matches!(action, Action::Backspace) {
+            if matches!(
+                action,
+                Action::Backspace | Action::CycleTime | Action::Sign | Action::Percent
+            ) {
                 ""
             } else {
                 label
@@ -585,6 +589,38 @@ impl CalculatorApp {
         .radius(15.0)
         .held(held);
         let response = ui.add_enabled(enabled, button);
+        let hint = match action {
+            Action::CycleTime => Some(Text::Cycle),
+            Action::Sign => Some(Text::Sign),
+            Action::Percent => Some(Text::Percent),
+            _ => None,
+        };
+        if let Some(hint) = hint {
+            response.clone().on_hover_text(self.language.text(hint));
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(
+                    egui::WidgetType::Button,
+                    enabled,
+                    self.language.text(hint),
+                )
+            });
+            let icon = match action {
+                Action::CycleTime => icons::Icon::Cycle,
+                Action::Sign => icons::Icon::Sign,
+                _ => icons::Icon::Percent,
+            };
+            icons::paint(
+                ui,
+                buttons::face_center(ui, &response),
+                (size.y * 0.56).clamp(16., 24.),
+                icon,
+                if enabled {
+                    foreground
+                } else {
+                    foreground.gamma_multiply(0.35)
+                },
+            );
+        }
         if matches!(action, Action::Backspace) {
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(
@@ -605,7 +641,14 @@ impl CalculatorApp {
             self.targets.push(touch::Target {
                 rect: response.rect,
                 action,
-                group: if matches!(action, Action::Open | Action::Close) {
+                group: if matches!(
+                    action,
+                    Action::Open
+                        | Action::Close
+                        | Action::Sign
+                        | Action::CycleTime
+                        | Action::Percent
+                ) {
                     1
                 } else {
                     0
@@ -1041,7 +1084,12 @@ impl CalculatorApp {
             rect.top(),
             egui::Stroke::new(1.0_f32, ui.visuals().weak_text_color().gamma_multiply(0.2)),
         );
-        let total = self.calculator.label(self.calculator.total(), false);
+        let seconds = self.calculator.total();
+        let total = match (self.calculator.mode, self.review.format) {
+            (Mode::Time, 1) => format!("{} h", format_number(seconds / 3600.)),
+            (Mode::Time, 2) => format!("{} min", format_number(seconds / 60.)),
+            _ => self.calculator.label(seconds, false),
+        };
         let value_width = (r.width() * 0.3).clamp(76.0, 160.0);
         let value_rect =
             egui::Rect::from_min_max(egui::pos2(r.right() - value_width, r.top()), r.max);
@@ -1096,7 +1144,7 @@ impl CalculatorApp {
             true,
             egui::Align::Min,
         );
-        if self.calculator.mode == Mode::Time {
+        if self.calculator.mode == Mode::Time && self.review.format != 2 {
             let minutes = egui::Rect::from_min_max(
                 egui::pos2(r.left() + 64.0, r.top()),
                 egui::pos2(undo_rect.left() - 6.0, r.bottom()),
@@ -1194,7 +1242,10 @@ impl CalculatorApp {
         let mut paren_ui = child_ui(ui, paren_rect, "parentheses");
         paren_ui.spacing_mut().item_spacing = Vec2::splat(metrics.gap);
         paren_ui.horizontal(|ui| {
-            let size = Vec2::new((rect.width() - metrics.gap) * 0.5, metrics.paren_height);
+            let size = Vec2::new(
+                (rect.width() - 3. * metrics.gap) * 0.25,
+                metrics.paren_height,
+            );
             self.key(
                 ui,
                 "(",
@@ -1211,6 +1262,26 @@ impl CalculatorApp {
                 false,
                 self.calculator.can_close(),
             );
+            self.key(
+                ui,
+                "±",
+                Action::Sign,
+                size,
+                false,
+                !self.calculator.state().error,
+            );
+            if self.calculator.mode == Mode::Time {
+                self.key(ui, "", Action::CycleTime, size, false, true);
+            } else {
+                self.key(
+                    ui,
+                    "%",
+                    Action::Percent,
+                    size,
+                    false,
+                    !self.calculator.state().entry.is_empty(),
+                );
+            }
         });
         self.keypad(&mut child_ui(ui, keypad_rect, "keypad"), metrics);
     }

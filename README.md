@@ -24,7 +24,12 @@ button exports committed rows, including operators, seconds, formatted durations
 and check marks. Desktop exports go to Downloads (home directory if absent).
 The browser uses its normal download settings.
 
-Tap the display to copy it. Check marks and up to 100 undo/redo
+Tap the display to copy it. Use ± before or after entering a value. In time
+mode the arrows cycle between clock time, decimal hours and minutes without
+changing the calculation. In number mode, % converts an operand to a fraction
+or, after + or −, a percentage of the current subtotal. For example,
+`200 + 10 % = 220` and `200 × 10 % = 20`. Percentage operands are stored as
+their converted values. Check marks, display format and up to 100 undo/redo
 snapshots per mode are session-only. The calculation itself remains saved.
 
 ## Run locally
