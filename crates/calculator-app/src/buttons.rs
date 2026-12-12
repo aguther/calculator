@@ -13,6 +13,7 @@ pub(super) struct PressButton<'a> {
     color: Color32,
     font: FontId,
     radius: f32,
+    icon: Option<super::icons::Icon>,
     held: bool,
     selected: bool,
 }
@@ -25,9 +26,14 @@ impl<'a> PressButton<'a> {
             color,
             font: super::bold_font(14.0),
             radius: 12.0,
+            icon: None,
             held: false,
             selected: false,
         }
+    }
+    pub fn icon(mut self, icon: super::icons::Icon) -> Self {
+        self.icon = Some(icon);
+        self
     }
     pub fn font(mut self, font: FontId) -> Self {
         self.font = font;
@@ -122,12 +128,25 @@ impl Widget for PressButton<'_> {
             }
             let mut font = self.font;
             font.size *= 1.0 - (1.0 - PRESSED_SCALE) * amount;
+            let font_size = font.size;
             let galley = ui
                 .painter()
                 .layout_no_wrap(self.text.to_owned(), font, self.color);
+            let mut start = face.center() - galley.size() * 0.5;
+            if let Some(icon) = self.icon {
+                let size = font_size * 1.25;
+                start.x += (size + 6.) * 0.5;
+                super::icons::paint(
+                    ui,
+                    egui::pos2(start.x - 6. - size * 0.5, face.center().y),
+                    size,
+                    icon,
+                    self.color,
+                );
+            }
             ui.painter()
                 .with_clip_rect(ui.clip_rect().intersect(face))
-                .galley(face.center() - galley.size() * 0.5, galley, self.color);
+                .galley(start, galley, self.color);
         }
         response
     }

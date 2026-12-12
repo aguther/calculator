@@ -1,4 +1,5 @@
 use super::*;
+use buttons::PressButton;
 use calculator_core::ModeState;
 use std::collections::{BTreeSet, VecDeque};
 
@@ -171,38 +172,70 @@ impl CalculatorApp {
         let checked = self.review.modes[self.calculator.mode as usize]
             .checked
             .len();
-        let mut header = child_ui(
-            ui,
-            egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 64.)),
-            "review",
-        );
-        header.horizontal(|ui| {
-            if ui
-                .add_sized(
-                    [74., 32.],
-                    egui::Button::new(self.language.text(Text::Collapse)),
+
+        let bar = egui::Rect::from_min_size(rect.min, Vec2::new(rect.width(), 48.));
+        ui.painter().rect_filled(bar, 16., self.theme.panel());
+        let inset = bar.shrink(5.);
+        let back = egui::Rect::from_min_size(inset.min, Vec2::new(92., inset.height()));
+        let csv = egui::Rect::from_min_max(egui::pos2(inset.right() - 74., inset.top()), inset.max);
+        if ui
+            .put(
+                back,
+                PressButton::new(
+                    self.language.text(Text::Collapse),
+                    back.size(),
+                    self.theme.surface(),
+                    ui.visuals().text_color(),
                 )
-                .clicked()
-            {
-                self.review.open = false;
-            }
-            ui.strong(format!(
-                "{checked}/{count} {}",
-                self.language.text(Text::Checked)
-            ));
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_sized([56., 32.], egui::Button::new("CSV")).clicked() {
-                    let result = export(&self.csv());
-                    let msg = match result {
-                        Ok(path) => format!("{} {path}", self.language.text(Text::Exported)),
-                        Err(_) => self.language.text(Text::Failed).into(),
-                    };
-                    self.message(ui.ctx(), msg);
-                }
-            });
-        });
-        header.weak(self.language.text(Text::ReviewHint));
-        rect.min.y += 62.;
+                .icon(icons::Icon::Back),
+            )
+            .clicked()
+        {
+            self.review.open = false;
+        }
+        let progress = egui::Rect::from_min_max(
+            back.right_top() + Vec2::new(4., 0.),
+            csv.left_bottom() - Vec2::new(4., 0.),
+        );
+        paint_text(
+            ui,
+            progress,
+            &format!("{checked}/{count} {}", self.language.text(Text::Checked)),
+            15.,
+            self.theme.accent(),
+            true,
+            egui::Align::Center,
+        );
+        if ui
+            .put(
+                csv,
+                PressButton::new(
+                    "CSV",
+                    csv.size(),
+                    self.theme.surface(),
+                    ui.visuals().text_color(),
+                )
+                .icon(icons::Icon::Download),
+            )
+            .clicked()
+        {
+            let msg = match export(&self.csv()) {
+                Ok(path) => format!("{} {path}", self.language.text(Text::Exported)),
+                Err(_) => self.language.text(Text::Failed).into(),
+            };
+            self.message(ui.ctx(), msg);
+        }
+        let hint = egui::Rect::from_min_size(bar.left_bottom(), Vec2::new(bar.width(), 28.));
+        paint_text(
+            ui,
+            hint,
+            self.language.text(Text::ReviewHint),
+            13.,
+            ui.visuals().weak_text_color(),
+            false,
+            egui::Align::Center,
+        );
+        rect.min.y = hint.bottom();
         if self.review.open {
             self.history_panel(ui, rect, metrics);
         }
@@ -231,31 +264,89 @@ impl CalculatorApp {
         let mut save = false;
         let mut remove = false;
         let mut cancel = false;
-        egui::Modal::new("edit".into()).show(ctx, |ui| {
-            ui.set_width(255.);
-            ui.heading(format!(
-                "{} · {}",
-                self.language.text(Text::Edit),
-                edit.number
-            ));
-            ui.add_sized(
-                [250., 38.],
-                egui::TextEdit::singleline(&mut edit.raw).font(egui::TextStyle::Heading),
-            );
-            if edit.invalid {
-                ui.colored_label(
-                    ui.visuals().error_fg_color,
-                    self.language.text(Text::Invalid),
+
+        let width = (ctx.content_rect().width() - 56.).clamp(240., 350.);
+        let theme = self.theme;
+        let (danger, danger_fill) = theme.danger_colors();
+        let (confirm, success) = theme.confirm_colors();
+        egui::Modal::new("edit".into())
+            .frame(
+                egui::Frame::new()
+                    .fill(theme.panel())
+                    .inner_margin(18.)
+                    .corner_radius(20.),
+            )
+            .show(ctx, |ui| {
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing = Vec2::splat(10.);
+                ui.label(
+                    egui::RichText::new(format!(
+                        "{} · {}",
+                        self.language.text(Text::Edit),
+                        edit.number
+                    ))
+                    .font(bold_font(21.)),
                 );
-            }
-            ui.horizontal(|ui| {
-                ui.spacing_mut().interact_size.y = 34.;
-                remove = ui.button(self.language.text(Text::Remove)).clicked();
-                cancel = ui.button(self.language.text(Text::Cancel)).clicked();
-                save = ui.button(self.language.text(Text::Save)).clicked()
-                    || ctx.input(|i| i.key_pressed(egui::Key::Enter));
+                let input = egui::Frame::new()
+                    .fill(theme.surface())
+                    .corner_radius(12.)
+                    .inner_margin(egui::Margin::symmetric(12, 8))
+                    .show(ui, |ui| {
+                        ui.add(
+                            egui::TextEdit::singleline(&mut edit.raw)
+                                .frame(false)
+                                .desired_width(width - 24.)
+                                .font(bold_font(25.))
+                                .text_color(theme.accent())
+                                .horizontal_align(egui::Align::Max),
+                        )
+                    });
+                if input.inner.changed() {
+                    edit.invalid = false;
+                }
+                if input.inner.has_focus() || edit.invalid {
+                    ui.painter().rect_stroke(
+                        input.response.rect,
+                        12.,
+                        egui::Stroke::new(
+                            1.5_f32,
+                            if edit.invalid { danger } else { theme.accent() },
+                        ),
+                        egui::StrokeKind::Inside,
+                    );
+                }
+                if edit.invalid {
+                    ui.colored_label(danger, self.language.text(Text::Invalid));
+                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.;
+                    let available = width - 12.;
+                    let font = bold_font(if width < 300. { 13. } else { 14. });
+                    let action = |ui: &mut egui::Ui, label, share, fill, color| {
+                        ui.add(
+                            PressButton::new(
+                                self.language.text(label),
+                                Vec2::new(available * share, 42.),
+                                fill,
+                                color,
+                            )
+                            .font(font.clone()),
+                        )
+                        .clicked()
+                    };
+                    remove = action(ui, Text::Remove, 0.28, danger_fill, danger);
+                    cancel = action(
+                        ui,
+                        Text::Cancel,
+                        0.34,
+                        theme.surface(),
+                        ui.visuals().text_color(),
+                    );
+                    save = action(ui, Text::Save, 0.38, success, confirm)
+                        || (input.inner.lost_focus()
+                            && ctx.input(|i| i.key_pressed(egui::Key::Enter)));
+                });
             });
-        });
         if cancel {
             return;
         }

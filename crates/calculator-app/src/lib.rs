@@ -61,6 +61,34 @@ impl Theme {
             Self::Dark => Color32::from_rgb(103, 192, 233),
         }
     }
+    fn danger_colors(self) -> (Color32, Color32) {
+        let danger = match self {
+            Theme::Original => Color32::from_rgb(210, 91, 80),
+            Theme::Light => Color32::from_rgb(174, 49, 39),
+            Theme::Dark => Color32::from_rgb(238, 142, 133),
+        };
+        let danger_fill = match self {
+            Theme::Original => Color32::from_rgb(58, 32, 29),
+            Theme::Light => Color32::from_rgb(248, 221, 216),
+            Theme::Dark => Color32::from_rgb(73, 43, 47),
+        };
+        (danger, danger_fill)
+    }
+    fn confirm_colors(self) -> (Color32, Color32) {
+        let success = match self {
+            Theme::Original => Color32::from_rgb(79, 157, 97),
+            Theme::Light => Color32::from_rgb(46, 125, 65),
+            Theme::Dark => Color32::from_rgb(90, 166, 106),
+        };
+        (
+            if self == Theme::Light {
+                Color32::WHITE
+            } else {
+                Color32::from_rgb(12, 26, 15)
+            },
+            success,
+        )
+    }
     fn label(self, language: Language) -> &'static str {
         match self {
             Self::Original => language.text(Text::Original),
@@ -526,26 +554,13 @@ impl CalculatorApp {
         accent: bool,
         enabled: bool,
     ) {
-        let danger = match self.theme {
-            Theme::Original => Color32::from_rgb(210, 91, 80),
-            Theme::Light => Color32::from_rgb(174, 49, 39),
-            Theme::Dark => Color32::from_rgb(238, 142, 133),
-        };
-        let danger_fill = match self.theme {
-            Theme::Original => Color32::from_rgb(58, 32, 29),
-            Theme::Light => Color32::from_rgb(248, 221, 216),
-            Theme::Dark => Color32::from_rgb(73, 43, 47),
-        };
+        let (danger, danger_fill) = self.theme.danger_colors();
         let operator_fill = match self.theme {
             Theme::Original => Color32::from_rgb(58, 44, 24),
             Theme::Light => Color32::from_rgb(247, 231, 208),
             Theme::Dark => Color32::from_rgb(28, 57, 73),
         };
-        let success = match self.theme {
-            Theme::Original => Color32::from_rgb(79, 157, 97),
-            Theme::Light => Color32::from_rgb(46, 125, 65),
-            Theme::Dark => Color32::from_rgb(90, 166, 106),
-        };
+        let (confirm, success) = self.theme.confirm_colors();
         let base = if accent {
             self.theme.accent()
         } else {
@@ -559,14 +574,7 @@ impl CalculatorApp {
                 (Color32::BLACK, Some(self.theme.accent()))
             }
             Action::Operator(_) => (self.theme.accent(), Some(operator_fill)),
-            Action::Equals => (
-                if self.theme == Theme::Light {
-                    Color32::WHITE
-                } else {
-                    Color32::from_rgb(12, 26, 15)
-                },
-                Some(success),
-            ),
+            Action::Equals => (confirm, Some(success)),
             _ => (base, None),
         };
         let held = self

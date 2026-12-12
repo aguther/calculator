@@ -253,12 +253,12 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  await tap(240,253);
  await page.keyboard.type('99');
  await expect(status).toContainText('2:15');
- await tap(34,130);
- await tap(335,97);
+ await tap(34,144);
+ await tap(335,110);
  await tap(150,390);
  await page.keyboard.press('Control+a');
  await page.keyboard.type('2:15');
- await tap(250,425);
+ await tap(300,442);
  await expect(status).toContainText('3:00');
  await tap(173,742);
  await expect(status).toContainText('2:15');
@@ -269,7 +269,14 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  const csv=require('node:fs').readFileSync(await (await download).path(),'utf8');
  expect(csv).toContain('2;value;add;2700;seconds;true;0:45');
  expect(csv).toContain('3;subtotal;;10800;seconds;false;3:00');
- await page.keyboard.press('Escape');
+ // Discard a draft and leave review using the toolbar.
+ await tap(335,110);
+ await tap(150,384);
+ await page.keyboard.press('Control+a');
+ await page.keyboard.type('8:00');
+ await tap(176,442);
+ await expect(status).toContainText('3:00');
+ await tap(60,34);
  await tap(335,380);
  await expect(status).toContainText('3 h');
  await tap(335,380);
