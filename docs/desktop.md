@@ -4,8 +4,8 @@
 
 Run `calculator-VERSION-windows-x64-setup.exe` and choose the current user (no admin rights)
 or all users (requires administrator approval). Use the same scope for updates.
-The installer offers English and German, creates a Start menu entry called
-**Calculator (Andreas Guther)** and optionally adds a desktop shortcut.
+The installer offers English and German. The Start menu entry and optional
+desktop shortcut are both named **Calculator**.
 Windows Settings lists **Calculator VERSION** under Installed apps.
 Close Calculator and run the next setup to upgrade in place. Uninstall through
 Installed apps. Your calculation and preferences remain in your profile.

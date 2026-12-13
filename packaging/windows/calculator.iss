@@ -50,5 +50,37 @@ Source: "..\..\.cache\THIRD_PARTY_LICENSES.txt"; DestDir: "{app}"; Flags: ignore
 Source: "..\..\docs\desktop.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Calculator (Andreas Guther)"; Filename: "{app}\calculator.exe"
-Name: "{autodesktop}\Calculator (Andreas Guther)"; Filename: "{app}\calculator.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Calculator"; Filename: "{app}\calculator.exe"; Check: CanCreateShortcut('{autoprograms}'); AfterInstall: RemoveLegacyShortcut('{autoprograms}')
+Name: "{autodesktop}\Calculator"; Filename: "{app}\calculator.exe"; Tasks: desktopicon; Check: CanCreateShortcut('{autodesktop}'); AfterInstall: RemoveLegacyShortcut('{autodesktop}')
+
+[Code]
+function PointsToCalculator(Path: String): Boolean;
+var
+  Shell, Link: Variant;
+begin
+  Result := False;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    Link := Shell.CreateShortcut(Path);
+    Result := CompareText(Link.TargetPath, ExpandConstant('{app}\calculator.exe')) = 0;
+  except
+    Log('Could not verify shortcut target. Keeping existing shortcut.');
+  end;
+end;
+
+function CanCreateShortcut(Folder: String): Boolean;
+var
+  Path: String;
+begin
+  Path := ExpandConstant(Folder) + '\Calculator.lnk';
+  Result := not FileExists(Path) or PointsToCalculator(Path);
+end;
+
+procedure RemoveLegacyShortcut(Folder: String);
+var
+  Path: String;
+begin
+  Path := ExpandConstant(Folder) + '\Calculator (Andreas Guther).lnk';
+  if FileExists(Path) and PointsToCalculator(Path) then
+    DeleteFile(Path);
+end;
