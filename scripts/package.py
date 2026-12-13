@@ -3,10 +3,9 @@
 import pathlib
 import sys
 import tarfile
-import tomllib
 import zipfile
 
-from licenses import collect
+from licenses import collect, tomllib
 from windows_binary import verify_standalone
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]

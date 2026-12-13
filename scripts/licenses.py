@@ -1,8 +1,12 @@
 """Collect registry license material for built distributions, including embedded fonts."""
 
 import os
-import tomllib
 from pathlib import Path
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Ubuntu 22.04 ships Python 3.10.
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 

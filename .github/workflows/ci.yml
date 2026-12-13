@@ -37,12 +37,14 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
-          apt-get install -y ca-certificates curl git build-essential unzip zstd lsb-release sudo xz-utils libicu70 libssl-dev python3 xauth
+          apt-get install -y ca-certificates curl git build-essential unzip zstd lsb-release sudo xz-utils libicu70 libssl-dev python3 python-is-python3 python3-tomli xauth
           curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$RUNNER_TEMP/rustup.sh"
           sh "$RUNNER_TEMP/rustup.sh" -y --profile minimal --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v7.0.1
+      # The host tool cache requires newer glibc than the Jammy container.
       - uses: actions/setup-python@v7.1.0
+        if: runner.os == 'Windows'
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v7.2.0
