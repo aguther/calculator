@@ -28,6 +28,9 @@ Tap the display to copy it. Use ± before or after entering a value. In time
 mode the arrows cycle between clock time, decimal hours and minutes without
 changing the calculation. Settings control the number of decimal places
 for hours (0–6, default 2). Only the displayed and copied text is rounded.
+The decimal separator follows the interface language by default. Choose a comma
+or point in Settings to override it for display, copying and CSV export.
+Both keyboard separators remain accepted.
 In number mode, % converts an operand to a fraction
 or, after + or −, a percentage of the current subtotal. For example,
 `200 + 10 % = 220` and `200 × 10 % = 20`. Percentage operands are stored as

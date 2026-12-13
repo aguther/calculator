@@ -124,9 +124,9 @@ test('safe-area insets and update banner leave the full canvas visible',async({p
 
 test('settings switches toggle and persist',async({page})=>{
  await page.setViewportSize({width:400,height:760});await ready(page);await page.keyboard.press('F1');await page.waitForTimeout(100);
- await page.mouse.click(339,513);
+ await page.mouse.click(339,604);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(false);
- await page.mouse.click(339,513);
+ await page.mouse.click(339,604);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(true);
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#loading')).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(true);
@@ -338,4 +338,27 @@ test('decimal hours use saved precision without changing the duration',async({pa
  await expect(status).toContainText('1:11');
  await page.mouse.click(340,370,{delay:50});
  await expect(status).toContainText('1,1833 h');
+});
+
+test('decimal separator overrides the language for hours and number input',async({page})=>{
+ await page.setViewportSize({width:400,height:760});
+ await ready(page);
+ const status=page.locator('#calculator-status');
+ await page.keyboard.type('130=');
+ await page.mouse.click(340,370,{delay:50});
+ await expect(status).toContainText('1,50 h');
+ await page.keyboard.press('F1');
+ await page.waitForTimeout(150);
+ await page.mouse.click(320,498,{delay:50});
+ await expect(status).toContainText('1.50 h');
+ await page.keyboard.press('Escape');
+ await page.keyboard.press('F3');
+ await page.keyboard.type('1,25+2.5=');
+ await expect(status).toContainText('3.75');
+ await page.reload();
+ await expect(status).toContainText('3.75');
+ await page.keyboard.press('F1');
+ await page.waitForTimeout(150);
+ await page.mouse.click(200,498,{delay:50});
+ await expect(status).toContainText('3,75');
 });

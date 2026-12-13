@@ -47,10 +47,7 @@ impl CalculatorApp {
         if text.starts_with('-') && text.bytes().all(|b| matches!(b, b'-' | b'.' | b'0')) {
             text.remove(0);
         }
-        if self.language == Language::German {
-            text = text.replace('.', ",");
-        }
-        format!("{text} h")
+        self.localized(format!("{text} h"))
     }
     pub(super) fn duration_text(&self) -> Option<String> {
         if self.review.format == 0 {
@@ -59,7 +56,7 @@ impl CalculatorApp {
         let value = self.calculator.duration()?;
         match self.review.format {
             1 => Some(self.decimal_hours(value)),
-            2 => Some(format!("{} min", format_number(value / 60.))),
+            2 => Some(format!("{} min", self.minutes(value))),
             _ => None,
         }
     }
@@ -384,6 +381,7 @@ impl CalculatorApp {
                 Step::Close => ("close", None, String::new(), false),
                 Step::Sum(v) => ("subtotal", None, v.to_string(), false),
             };
+            let value = self.localized(value);
             let unit = if value.is_empty() {
                 ""
             } else if self.calculator.mode == Mode::Time && !scalar {

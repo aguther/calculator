@@ -355,6 +355,8 @@ pub struct CalculatorApp {
     pub history_right: bool,
     /// Number of fractional digits shown for decimal hours.
     pub hour_decimals: u8,
+    /// Explicit decimal separator. None follows the selected language.
+    decimal_separator: Option<char>,
     #[serde(skip)]
     review: review::Review,
     #[serde(skip)]
@@ -386,6 +388,7 @@ impl Default for CalculatorApp {
             haptics: false,
             history_right: true,
             hour_decimals: 2,
+            decimal_separator: None,
             review: Default::default(),
             settings_open: false,
             settings_tab: settings::SettingsTab::default(),
@@ -419,12 +422,33 @@ impl CalculatorApp {
             let _ = root.set_attribute("lang", self.language.code());
         }
     }
+    fn separator(&self) -> &'static str {
+        match self.decimal_separator {
+            Some(',') => ",",
+            Some('.') => ".",
+            _ if self.language == Language::German => ",",
+            _ => ".",
+        }
+    }
+    fn localized(&self, text: String) -> String {
+        if self.separator() == "," {
+            text.replace('.', ",")
+        } else {
+            text
+        }
+    }
+    fn label(&self, value: f64, scalar: bool) -> String {
+        self.localized(self.calculator.label(value, scalar))
+    }
+    fn minutes(&self, seconds: f64) -> String {
+        self.localized(format_number(seconds / 60.))
+    }
     fn current_text(&self) -> String {
         if self.calculator.state().error {
             self.language.text(Text::Undefined).into()
         } else {
             self.duration_text()
-                .unwrap_or_else(|| self.calculator.current_text())
+                .unwrap_or_else(|| self.localized(self.calculator.current_text()))
         }
     }
 
@@ -733,7 +757,7 @@ impl CalculatorApp {
                 if self.calculator.mode == Mode::Time {
                     ":"
                 } else {
-                    "."
+                    self.separator()
                 },
                 Action::Separator,
                 size,
@@ -789,9 +813,9 @@ impl CalculatorApp {
                             number += 1;
                             (
                                 op.map(symbol).unwrap_or("").to_string(),
-                                self.calculator.label(*value, *scalar),
+                                self.label(*value, *scalar),
                                 if self.calculator.mode == Mode::Time && !*scalar {
-                                    Some(format_number(*value / 60.0))
+                                    Some(self.minutes(*value))
                                 } else {
                                     None
                                 },
@@ -799,9 +823,8 @@ impl CalculatorApp {
                         }
                         Step::Sum(value) => (
                             "=".into(),
-                            self.calculator.label(*value, false),
-                            (self.calculator.mode == Mode::Time)
-                                .then(|| format_number(*value / 60.0)),
+                            self.label(*value, false),
+                            (self.calculator.mode == Mode::Time).then(|| self.minutes(*value)),
                         ),
                         Step::Open(op) => {
                             groups.push(i);
@@ -820,9 +843,8 @@ impl CalculatorApp {
                             let value = calculator_core::evaluate(&steps);
                             (
                                 "=".into(),
-                                self.calculator.label(value, false),
-                                (self.calculator.mode == Mode::Time)
-                                    .then(|| format_number(value / 60.0)),
+                                self.label(value, false),
+                                (self.calculator.mode == Mode::Time).then(|| self.minutes(value)),
                             )
                         }
                     };
@@ -895,9 +917,9 @@ impl CalculatorApp {
                         );
                         if response.on_hover_text(label).clicked() {
                             let raw = if self.calculator.mode == Mode::Time && !scalar {
-                                self.calculator.label(*value, false).replace(' ', "")
+                                self.label(*value, false).replace(' ', "")
                             } else {
-                                value.to_string()
+                                self.localized(value.to_string())
                             };
                             self.review.edit = Some(review::Edit {
                                 index: i,
@@ -1141,8 +1163,8 @@ impl CalculatorApp {
         let seconds = self.calculator.total();
         let total = match (self.calculator.mode, self.review.format) {
             (Mode::Time, 1) => self.decimal_hours(seconds),
-            (Mode::Time, 2) => format!("{} min", format_number(seconds / 60.)),
-            _ => self.calculator.label(seconds, false),
+            (Mode::Time, 2) => format!("{} min", self.minutes(seconds)),
+            _ => self.label(seconds, false),
         };
         let value_rect = egui::Rect::from_min_max(
             egui::pos2(column.left(), r.top()),
@@ -1211,7 +1233,7 @@ impl CalculatorApp {
                 paint_text(
                     ui,
                     minutes,
-                    &format!("{} min", format_number(self.calculator.total() / 60.0)),
+                    &format!("{} min", self.minutes(self.calculator.total())),
                     12.0,
                     ui.visuals().weak_text_color(),
                     true,
@@ -1510,7 +1532,7 @@ impl eframe::App for CalculatorApp {
                 "{} | {} {}",
                 self.current_text(),
                 self.language.text(Text::Total),
-                self.calculator.label(self.calculator.total(), false)
+                self.label(self.calculator.total(), false)
             );
             if status != self.last_status {
                 if let Some(doc) = web_sys::window().and_then(|w| w.document())

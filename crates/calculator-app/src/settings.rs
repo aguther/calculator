@@ -219,6 +219,38 @@ impl CalculatorApp {
             }
         });
         ui.add_space(8.);
+        ui.label(RichText::new(self.language.text(Text::Separator)).font(bold_font(15.)));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.;
+            let width = (ui.available_width() - 12.) / 3.;
+            for (choice, label) in [
+                (None, Text::Language),
+                (Some(','), Text::Comma),
+                (Some('.'), Text::Period),
+            ] {
+                let selected = self.decimal_separator == choice;
+                if ui
+                    .add(
+                        PressButton::new(
+                            self.language.text(label),
+                            Vec2::new(width, 38.),
+                            self.theme.surface(),
+                            if selected {
+                                self.theme.accent()
+                            } else {
+                                ui.visuals().text_color()
+                            },
+                        )
+                        .selected(selected),
+                    )
+                    .clicked()
+                {
+                    self.decimal_separator = choice;
+                    self.dirty = true;
+                }
+            }
+        });
+        ui.add_space(8.);
         ui.label(RichText::new(self.language.text(Text::Behavior)).font(bold_font(15.0)));
         egui::Frame::new()
             .fill(self.theme.surface())
@@ -323,7 +355,7 @@ impl CalculatorApp {
         Self::settings_row(
             ui,
             self.language.text(Text::Scale),
-            &format!("{}×", ctx.pixels_per_point()),
+            &self.localized(format!("{}×", ctx.pixels_per_point())),
         );
         Self::settings_row(
             ui,
@@ -472,6 +504,25 @@ mod interaction_tests {
             }
         }
         unreachable!()
+    }
+    #[test]
+    fn separator_override_survives_language_switch_and_reload() {
+        let mut app = CalculatorApp::restore(Some(r#"{"language":"German"}"#));
+        app.dispatch(calculator_core::Action::Mode(calculator_core::Mode::Number));
+        for c in "1.5+2,25=".chars() {
+            app.dispatch(calculator_core::Action::from_char(c).unwrap());
+        }
+        assert_eq!(app.current_text(), "3,75");
+        app.decimal_separator = Some('.');
+        assert_eq!(app.current_text(), "3.75");
+        assert_eq!(app.decimal_hours(4500.), "1.25 h");
+        app.decimal_separator = Some(',');
+        app.language = Language::English;
+        let restored = CalculatorApp::restore(Some(&serde_json::to_string(&app).unwrap()));
+        assert_eq!(restored.current_text(), "3,75");
+        assert_eq!(restored.minutes(90.), "1,5");
+        assert_eq!(restored.label(1.5, true), "1,5");
+        assert_eq!(restored.calculator.total(), 3.75);
     }
     #[test]
     fn decimal_hour_precision_is_localized_and_persisted() {
