@@ -14,8 +14,11 @@ mod review;
 pub use language::Language;
 use language::Text;
 
-/// Application package version.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Version from the validated release tag, or DEV for development builds.
+pub const VERSION: &str = match option_env!("CALCULATOR_RELEASE_TAG") {
+    Some(tag) if !tag.is_empty() => tag,
+    _ => "DEV",
+};
 /// Source revision embedded during the build.
 pub const COMMIT: &str = env!("CALCULATOR_COMMIT");
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

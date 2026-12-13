@@ -24,6 +24,8 @@ jobs:
   build:
     needs: verify
     uses: ./.github/workflows/ci.yml
+    with:
+      release_tag: ${{ github.ref_name }}
   publish:
     concurrency:
       group: calculator-production

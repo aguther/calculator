@@ -5,10 +5,15 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      release_tag:
+        type: string
+        default: ''
 permissions:
   contents: read
 env:
   WRANGLER_SEND_METRICS: 'false'
+  CALCULATOR_RELEASE_TAG: ${{ inputs.release_tag || '' }}
   CALCULATOR_COMMIT: ${{ github.sha }}
 jobs:
   native:

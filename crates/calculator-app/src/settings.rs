@@ -429,6 +429,34 @@ mod interaction_tests {
         unreachable!()
     }
     #[test]
+    fn settings_show_build_identity() {
+        let ctx = egui::Context::default();
+        super::super::configure_fonts(&ctx);
+        let mut app = CalculatorApp {
+            settings_open: true,
+            ..Default::default()
+        };
+        for _ in 0..3 {
+            frame(&ctx, &mut app, vec![]);
+        }
+        let output = frame(&ctx, &mut app, vec![]);
+        let expected = if option_env!("CALCULATOR_RELEASE_TAG")
+            .unwrap_or("")
+            .is_empty()
+        {
+            "DEV"
+        } else {
+            concat!("v", env!("CARGO_PKG_VERSION"))
+        };
+        center(
+            &output,
+            &format!(
+                "Calculator {expected} · {}",
+                COMMIT.chars().take(12).collect::<String>()
+            ),
+        );
+    }
+    #[test]
     fn language_buttons_switch_visible_labels_and_persist_preferences() {
         let ctx = egui::Context::default();
         super::super::configure_fonts(&ctx);
