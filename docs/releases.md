@@ -79,4 +79,4 @@ artifact.
 The development address is public. Its separate origin gives it independent
 calculations, settings and PWA caches. Production remains `calculator` and changes
 only through version tags. The original `simple-calculator` Worker stays unchanged.
-All GitHub Actions and npm build steps use Node.js 24.
+The CI and release workflows select Node.js 26 for project scripts and npm commands.

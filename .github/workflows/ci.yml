@@ -49,7 +49,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
       - name: Linux build dependencies
         if: runner.os == 'Linux'
         run: DEBIAN_FRONTEND=noninteractive apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libgl1-mesa-dri libwayland-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config xvfb
@@ -111,7 +111,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
       - uses: actions/cache@v6.1.0
         with:
@@ -191,7 +191,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
       - uses: actions/download-artifact@v8.0.2
         with:

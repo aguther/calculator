@@ -14,7 +14,7 @@ of `simple-calculator`; do not modify or deploy the original project.
    Use `trunk serve` for UI iteration, or `python scripts/build-web.py` followed
    by `node scripts/server.cjs` to exercise offline installation and updates.
 4. Run `npm ci` and `npx playwright install chromium firefox webkit` before browser
-   testing. Use Python >=3.11 and Node.js >=24.
+   testing. Use Python >=3.11 and Node.js 26 (LTS).
 
 ## Find the right code
 

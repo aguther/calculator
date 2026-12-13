@@ -41,7 +41,7 @@ snapshots per mode are session-only. The calculation itself remains saved.
 
 Rustup installs the pinned toolchain and WASM target from `rust-toolchain.toml`.
 Windows builds also require Visual Studio C++ Build Tools. Install Python >=3.11
-and Node.js >=24 for web builds and tests. Linux build dependencies are listed in
+and Node.js 26 (LTS) for web builds and tests. Linux build dependencies are listed in
 [CI](.github/workflows/ci.yml); see [desktop requirements](docs/desktop.md).
 
 ```sh
