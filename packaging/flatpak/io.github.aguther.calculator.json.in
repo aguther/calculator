@@ -1,0 +1,39 @@
+{
+  "app-id": "io.github.aguther.calculator",
+  "runtime": "org.freedesktop.Platform",
+  "runtime-version": "26.08",
+  "sdk": "org.freedesktop.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "calculator",
+  "finish-args": [
+    "--share=ipc", "--socket=fallback-x11", "--socket=wayland",
+    "--device=dri", "--socket=pulseaudio", "--filesystem=xdg-download"
+  ],
+  "modules": [{
+    "name": "calculator",
+    "buildsystem": "simple",
+    "build-options": {
+      "append-path": "/usr/lib/sdk/rust-stable/bin",
+      "env": {"CARGO_HOME": "/run/build/calculator/cargo-home"}
+    },
+    "build-commands": [
+      "CALCULATOR_COMMIT=$(cat revision) cargo build --release --frozen -p calculator",
+      "install -Dm755 target/release/calculator /app/bin/calculator",
+      "install -Dm644 packaging/flatpak/io.github.aguther.calculator.desktop /app/share/applications/io.github.aguther.calculator.desktop",
+      "install -Dm644 io.github.aguther.calculator.metainfo.xml /app/share/metainfo/io.github.aguther.calculator.metainfo.xml",
+      "install -Dm644 web/icon-512.png /app/share/icons/hicolor/512x512/apps/io.github.aguther.calculator.png",
+      "install -Dm644 -t /app/share/licenses/io.github.aguther.calculator LICENSE THIRD_PARTY_LICENSES.txt"
+    ],
+    "sources": [{
+      "type": "archive",
+      "url": "https://github.com/aguther/calculator/releases/download/v@VERSION@/calculator-@VERSION@-source.tar.gz",
+      "sha256": "@SHA256@",
+      "x-checker-data": {
+        "type": "github",
+        "repo": "aguther/calculator",
+        "tag-pattern": "^v([0-9]+[.][0-9]+[.][0-9]+)$",
+        "asset-name": "calculator-$version-source.tar.gz"
+      }
+    }]
+  }]
+}

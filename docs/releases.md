@@ -30,7 +30,7 @@ git push origin v0.1.10
 
 Use the actual new version, not an already published tag. The workflow checks the
 tag/version match and ancestry from `main`. Every platform build and test must
-pass before publication. It first uploads binary archives and `SHA256SUMS.txt`
+pass before publication. It first uploads desktop packages, source, metadata and `SHA256SUMS.txt`
 to a draft release, deploys the exact verified PWA to Cloudflare, then publishes
 the release.
 
@@ -38,8 +38,10 @@ Publication is globally serialized. An older version cannot overwrite a newer
 published version or one reserved by a draft. This protects production even if
 finalization fails after a successful Cloudflare deployment.
 
-Downloads: `calculator-VERSION-windows-x64.zip`,
-`calculator-VERSION-linux-x64.tar.gz`, `SHA256SUMS.txt`. Windows contains one
+See [desktop distribution](distribution.md) for channel setup and updates.
+Downloads include the Windows setup EXE, Linux Flatpak bundle, vendored source
+archive, Flatpak manifest, store screenshot, `calculator-VERSION-windows-x64.zip`,
+`calculator-VERSION-linux-x64.tar.gz`, `SHA256SUMS.txt`. The Windows ZIP contains one
 unsigned EXE; Linux contains an executable with documented system libraries.
 Neither requires WebView or Rust. The initial Linux baseline is Ubuntu 22.04
 (glibc 2.35).

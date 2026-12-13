@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.aguther.calculator</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Calculator</name>
+  <summary>Calculate durations and numbers</summary>
+  <summary xml:lang="de">Zeitspannen und Zahlen berechnen</summary>
+  <developer id="io.github.aguther"><name>Andreas Guther</name></developer>
+  <description>
+    <p>Add and subtract times, convert hours to decimals and review individual steps.
+    Enter 145 for one hour and 45 minutes, or switch to number mode for percentages.</p>
+    <p>Check off entries, correct earlier values and export the results as CSV.
+    Calculations and preferences stay on your device.</p>
+  </description>
+  <launchable type="desktop-id">io.github.aguther.calculator.desktop</launchable>
+  <url type="homepage">https://github.com/aguther/calculator</url>
+  <url type="bugtracker">https://github.com/aguther/calculator/issues</url>
+  <url type="vcs-browser">https://github.com/aguther/calculator</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Adding durations in time mode</caption>
+      <image type="source">https://github.com/aguther/calculator/releases/download/v@VERSION@/calculator.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+</component>

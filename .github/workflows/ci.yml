@@ -101,9 +101,51 @@ jobs:
         if: runner.os == 'Windows'
         run: python scripts/windows_binary.py target/release/calculator.exe
       - run: python scripts/package.py ${{ matrix.platform }}
+      - name: Build and test user and machine installations
+        if: runner.os == 'Windows'
+        run: |
+          $url = 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe'
+          Invoke-WebRequest $url -OutFile .cache/inno.exe
+          if ((Get-FileHash .cache/inno.exe).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Inno Setup checksum mismatch' }
+          $process = Start-Process .cache/inno.exe -ArgumentList "/CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOICONS /TASKS= /DIR=$PWD\.cache\inno6" -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw 'Inno Setup installation failed' }
+          ./scripts/build-installer.ps1 -Compiler .cache/inno6/ISCC.exe -TestUpgrade
+          ./scripts/test-installer.ps1 -AllUsers
+          python -m unittest discover -s scripts -p test_distribution.py
+          if ($LASTEXITCODE -ne 0) { throw 'Distribution tests failed' }
+          python scripts/winget.py
+          if ($LASTEXITCODE -ne 0) { throw 'WinGet manifest generation failed' }
+      - uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: winget-manifests
+          path: .cache/manifests/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install Flatpak build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder appstream desktop-file-utils xvfb xauth xdotool imagemagick
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+      - run: bash scripts/build-flatpak.sh
+      - name: Check bundle installation and removal
+        run: |
+          flatpak install --user -y --bundle release/*.flatpak
+          flatpak run --command=sh io.github.aguther.calculator -ec 'test -x /app/bin/calculator && ! ldd /app/bin/calculator | grep "not found"'
+          xvfb-run -a bash scripts/test-flatpak.sh
+          flatpak uninstall --user -y io.github.aguther.calculator
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: flatpak
           path: release/*
           if-no-files-found: error
   web:
@@ -181,7 +223,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
        (github.event_name == 'workflow_dispatch' && inputs.deploy_development))
-    needs: [native, web]
+    needs: [native, web, flatpak]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:

@@ -1,5 +1,45 @@
 # Calculator Desktop
 
+## Windows installation
+
+Run `calculator-VERSION-windows-x64-setup.exe` and choose the current user (no admin rights)
+or all users (requires administrator approval). Use the same scope for updates.
+The installer offers English and German, creates a Start menu entry called
+**Calculator (Andreas Guther)** and optionally adds a desktop shortcut.
+Windows Settings lists **Calculator VERSION** under Installed apps.
+Close Calculator and run the next setup to upgrade in place. Uninstall through
+Installed apps. Your calculation and preferences remain in your profile.
+The portable ZIP can still be extracted and run independently.
+
+After admission to the WinGet catalog, use:
+
+```powershell
+winget install --id AGuther.Calculator -e --scope user
+# Alternatively, for everyone on this computer
+winget install --id AGuther.Calculator -e --scope machine
+winget upgrade --id AGuther.Calculator -e
+winget uninstall --id AGuther.Calculator -e
+```
+
+## Linux installation
+
+Install the downloaded bundle with Flatpak and the Flathub runtime available:
+
+```sh
+flatpak install --user ./calculator-VERSION-linux-x64.flatpak
+flatpak run io.github.aguther.calculator
+flatpak uninstall --user io.github.aguther.calculator
+```
+
+Install each new standalone bundle manually. For managed updates after Flathub
+accepts the app, use `flatpak install --user flathub io.github.aguther.calculator`
+and `flatpak update --user io.github.aguther.calculator`. Use one source at a time.
+The sandbox has separate app data under `~/.var/app/io.github.aguther.calculator`.
+Uninstalling normally preserves it. Only add `--delete-data` to discard it.
+CSV export uses the Downloads folder when available.
+
+## Portable builds
+
 Extract the archive and run `calculator.exe` on Windows or `./calculator` on Linux.
 
 Windows: x64, Windows 10/11, and a graphics driver with OpenGL >=2.0. No Rust,

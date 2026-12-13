@@ -111,7 +111,7 @@ imported from the original app.
 
 - [Architecture and source navigation](docs/architecture.md)
 - [Developer onboarding](CONTRIBUTING.md)
-- [Desktop installation](docs/desktop.md)
+- [Desktop installation](docs/desktop.md) and [WinGet and Flatpak distribution](docs/distribution.md)
 - [Release procedure](docs/releases.md) and [version notes](docs/release-notes/)
 - [UI and PWA investigation notes](docs/ui-refinement.md)
 - [Performance methodology and historical measurements](docs/performance.md)

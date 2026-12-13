@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Time Calculator
+GenericName[de]=Zeitrechner
+Comment=Calculate durations and numbers
+Comment[de]=Zeitspannen und Zahlen berechnen
+Exec=calculator
+Icon=io.github.aguther.calculator
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=time;duration;history;
+Keywords[de]=Zeit;Dauer;Verlauf;

@@ -53,6 +53,10 @@ jobs:
         with:
           name: web
           path: dist
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: flatpak
+          path: release
       - run: python scripts/checksums.py
       - name: Create or resume GitHub release without overwriting assets
         env:
@@ -77,3 +81,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: gh release edit "$RELEASE_TAG" --draft=false
+  winget:
+    needs: publish
+    if: vars.WINGET_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Submit the published installer for review
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: AGuther.Calculator
+          release-tag: ${{ github.ref_name }}
+          installers-regex: '-windows-x64-setup\.exe$'
+          token: ${{ secrets.WINGET_TOKEN }}
