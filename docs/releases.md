@@ -66,7 +66,10 @@ state is retained. See [architecture](architecture.md) for lifecycle details.
 
 ## Development deployment from main
 
-Every push to `main` runs the full Windows, Linux and web checks. Only after all
+Pushes to `main` run the full Windows, Linux and web checks. Dependabot merges
+use the workflow token, which suppresses push triggers. The merge job explicitly
+dispatches CI on `main` with `deploy_development` enabled. If dispatch fails
+after a successful merge, run CI manually on `main` with this option. Only after all
 pass does CI publish the already verified web artifact to:
 
 https://calculator-dev.andreas-7f3.workers.dev

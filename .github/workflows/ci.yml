@@ -4,6 +4,11 @@ on:
     branches: [main, 'codex/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      deploy_development:
+        description: Deploy the verified main build to development
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       release_tag:
@@ -172,7 +177,10 @@ jobs:
 
   deploy-development:
     name: Deploy main to development
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.deploy_development))
     needs: [native, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

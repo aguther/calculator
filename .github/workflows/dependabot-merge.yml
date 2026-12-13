@@ -1,0 +1,69 @@
+name: Merge Dependabot updates
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.id == github.event.repository.id &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      # This job has write access. Never check out PR code or load its artifacts.
+      - name: Squash the tested revision and run main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          def api(path, *args):
+              result = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/{path}", *args],
+                  check=True, stdout=subprocess.PIPE, text=True,
+              )
+              return json.loads(result.stdout) if result.stdout.strip() else None
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              run = json.load(event)["workflow_run"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          sha = run["head_sha"]
+          owner = repo.split("/")[0]
+          pulls = api("pulls", "-X", "GET", "-f", "base=main", "-f",
+                      f"head={owner}:{run['head_branch']}", "-f", "state=open")
+          if len(pulls) != 1:
+              print("No unique open PR for this branch.")
+              raise SystemExit(0)
+
+          pr = pulls[0]
+          if (pr["user"]["login"] != "dependabot[bot]" or pr["draft"]
+                  or pr["base"]["ref"] != "main" or pr["head"]["repo"]["full_name"] != repo
+                  or pr["head"]["ref"] != run["head_branch"] or pr["head"]["sha"] != sha):
+              print("Skipping an ineligible or superseded revision.")
+              raise SystemExit(0)
+
+          # The merge API rejects the request if the head changed after the check.
+          result = api(f"pulls/{pr['number']}/merge", "-X", "PUT",
+                       "-f", "merge_method=squash", "-f", f"sha={sha}")
+          if not result["merged"]:
+              raise SystemExit("GitHub did not merge the tested revision.")
+
+          # GITHUB_TOKEN pushes do not trigger a push workflow.
+          api("actions/workflows/ci.yml/dispatches", "-X", "POST",
+              "-f", "ref=main", "-f", "inputs[deploy_development]=true")
+          PY

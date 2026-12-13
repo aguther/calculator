@@ -53,8 +53,15 @@ do not move an existing version tag or replace differing release assets.
 
 ## CI dependency checks
 
-Dependabot checks Cargo, npm and GitHub Actions weekly. CI caches Rust build
-dependencies and checksum-verified Trunk and cargo-audit tools. Run
+Dependabot checks Cargo, npm and GitHub Actions weekly. GitHub also opens
+security fixes when available. Patch, minor and major updates all follow the
+same policy. After successful pull request CI, a separate workflow verifies
+the bot, source repository, branch and tested commit before squash-merging
+into `main`. Draft, failed and superseded updates do not merge. To pause an
+individual update, convert its pull request to a draft before CI completes.
+
+CI caches Rust build dependencies and checksum-verified Trunk and cargo-audit
+tools. Run
 `cargo audit` and `npm audit --audit-level=high` to reproduce the audit gates.
 After building the web app, run `npx --no-install wrangler deploy --dry-run --config wrangler.dev.jsonc`
 and repeat with `wrangler.jsonc`. Both deployments verify the served build
