@@ -124,9 +124,9 @@ test('safe-area insets and update banner leave the full canvas visible',async({p
 
 test('settings switches toggle and persist',async({page})=>{
  await page.setViewportSize({width:400,height:760});await ready(page);await page.keyboard.press('F1');await page.waitForTimeout(100);
- await page.mouse.click(339,423);
+ await page.mouse.click(339,513);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(false);
- await page.mouse.click(339,423);
+ await page.mouse.click(339,513);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(true);
  await page.keyboard.press('Escape');await page.reload();await expect(page.locator('#loading')).toHaveCount(0);
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').history_right)).toBe(true);
@@ -278,7 +278,7 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  await expect(status).toContainText('3:00');
  await tap(60,34);
  await tap(335,380);
- await expect(status).toContainText('3 h');
+ await expect(status).toContainText('3,00 h');
  await tap(335,380);
  await expect(status).toContainText('180 min');
  await tap(335,380);
@@ -316,7 +316,26 @@ test('touch editing keeps the viewport scale and allows cancellation with a keyb
   await expect(page.locator('canvas')).toHaveCSS('height','780px');
   await tap(54,34);
   await tap(335,380);
-  await expect(status).toContainText('2.25 h');
+  await expect(status).toContainText('2,25 h');
   expect(await scale()).toBe(initialScale);
  }finally{await context.close();}
+});
+
+test('decimal hours use saved precision without changing the duration',async({page})=>{
+ await page.setViewportSize({width:400,height:760});
+ await ready(page);
+ await page.keyboard.type('111=');
+ const status=page.locator('#calculator-status');
+ await expect(status).toContainText('1:11');
+ await page.mouse.click(340,370,{delay:50});
+ await expect(status).toContainText('1,18 h');
+ await page.keyboard.press('F1');
+ await page.waitForTimeout(150);
+ await page.mouse.click(251,410,{delay:50});
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('calculator-v1')||'{}').hour_decimals)).toBe(4);
+ await expect(status).toContainText('1,1833 h');
+ await page.reload();
+ await expect(status).toContainText('1:11');
+ await page.mouse.click(340,370,{delay:50});
+ await expect(status).toContainText('1,1833 h');
 });

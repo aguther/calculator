@@ -26,7 +26,9 @@ The browser uses its normal download settings.
 
 Tap the display to copy it. Use ± before or after entering a value. In time
 mode the arrows cycle between clock time, decimal hours and minutes without
-changing the calculation. In number mode, % converts an operand to a fraction
+changing the calculation. Settings control the number of decimal places
+for hours (0–6, default 2). Only the displayed and copied text is rounded.
+In number mode, % converts an operand to a fraction
 or, after + or −, a percentage of the current subtotal. For example,
 `200 + 10 % = 220` and `200 × 10 % = 20`. Percentage operands are stored as
 their converted values. Check marks, display format and up to 100 undo/redo

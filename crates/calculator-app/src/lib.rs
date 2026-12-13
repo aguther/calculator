@@ -353,6 +353,8 @@ pub struct CalculatorApp {
     pub haptics: bool,
     /// Place history to the right of the keypad in landscape.
     pub history_right: bool,
+    /// Number of fractional digits shown for decimal hours.
+    pub hour_decimals: u8,
     #[serde(skip)]
     review: review::Review,
     #[serde(skip)]
@@ -383,6 +385,7 @@ impl Default for CalculatorApp {
             sound: false,
             haptics: false,
             history_right: true,
+            hour_decimals: 2,
             review: Default::default(),
             settings_open: false,
             settings_tab: settings::SettingsTab::default(),
@@ -441,6 +444,7 @@ impl CalculatorApp {
             .and_then(|data| serde_json::from_str(data).ok())
             .unwrap_or_default();
         app.calculator.validate();
+        app.hour_decimals = app.hour_decimals.min(6);
         if data.is_some() {
             app.last_saved = serde_json::to_string(&app).ok();
         }
@@ -1136,7 +1140,7 @@ impl CalculatorApp {
         );
         let seconds = self.calculator.total();
         let total = match (self.calculator.mode, self.review.format) {
-            (Mode::Time, 1) => format!("{} h", format_number(seconds / 3600.)),
+            (Mode::Time, 1) => self.decimal_hours(seconds),
             (Mode::Time, 2) => format!("{} min", format_number(seconds / 60.)),
             _ => self.calculator.label(seconds, false),
         };

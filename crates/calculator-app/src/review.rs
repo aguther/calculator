@@ -37,13 +37,28 @@ pub(super) struct Edit {
     pub invalid: bool,
 }
 impl CalculatorApp {
+    pub(super) fn decimal_hours(&self, seconds: f64) -> String {
+        if !seconds.is_finite() {
+            return "—".into();
+        }
+        let digits = usize::from(self.hour_decimals.min(6));
+        let hours = seconds / 3600.;
+        let mut text = format!("{hours:.digits$}");
+        if text.starts_with('-') && text.bytes().all(|b| matches!(b, b'-' | b'.' | b'0')) {
+            text.remove(0);
+        }
+        if self.language == Language::German {
+            text = text.replace('.', ",");
+        }
+        format!("{text} h")
+    }
     pub(super) fn duration_text(&self) -> Option<String> {
         if self.review.format == 0 {
             return None;
         }
         let value = self.calculator.duration()?;
         match self.review.format {
-            1 => Some(format!("{} h", format_number(value / 3600.))),
+            1 => Some(self.decimal_hours(value)),
             2 => Some(format!("{} min", format_number(value / 60.))),
             _ => None,
         }

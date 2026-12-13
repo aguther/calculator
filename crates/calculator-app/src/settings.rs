@@ -191,6 +191,34 @@ impl CalculatorApp {
             }
         });
         ui.add_space(8.0);
+        ui.label(RichText::new(self.language.text(Text::HourDecimals)).font(bold_font(14.)));
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.;
+            let width = (ui.available_width() - 24.) / 7.;
+            for digits in 0..=6 {
+                let selected = self.hour_decimals == digits;
+                if ui
+                    .add(
+                        PressButton::new(
+                            &digits.to_string(),
+                            Vec2::new(width, 38.),
+                            self.theme.surface(),
+                            if selected {
+                                self.theme.accent()
+                            } else {
+                                ui.visuals().text_color()
+                            },
+                        )
+                        .selected(selected),
+                    )
+                    .clicked()
+                {
+                    self.hour_decimals = digits;
+                    self.dirty = true;
+                }
+            }
+        });
+        ui.add_space(8.);
         ui.label(RichText::new(self.language.text(Text::Behavior)).font(bold_font(15.0)));
         egui::Frame::new()
             .fill(self.theme.surface())
@@ -444,6 +472,32 @@ mod interaction_tests {
             }
         }
         unreachable!()
+    }
+    #[test]
+    fn decimal_hour_precision_is_localized_and_persisted() {
+        let mut app = CalculatorApp::restore(Some(r#"{"language":"German"}"#));
+        assert_eq!(app.hour_decimals, 2);
+        for c in "111=".chars() {
+            app.dispatch(calculator_core::Action::from_char(c).unwrap());
+        }
+        app.dispatch(calculator_core::Action::CycleTime);
+        assert_eq!(app.current_text(), "1,18 h");
+        app.hour_decimals = 4;
+        let restored = CalculatorApp::restore(Some(&serde_json::to_string(&app).unwrap()));
+        assert_eq!(
+            restored.decimal_hours(restored.calculator.total()),
+            "1,1833 h"
+        );
+        assert_eq!(restored.calculator.total(), 4260.);
+        app.language = Language::English;
+        assert_eq!(app.decimal_hours(3600.), "1.0000 h");
+        assert_eq!(app.decimal_hours(-0.01), "0.0000 h");
+        app.hour_decimals = 0;
+        assert_eq!(app.decimal_hours(3600.), "1 h");
+        assert_eq!(
+            CalculatorApp::restore(Some(r#"{"hour_decimals":99}"#)).hour_decimals,
+            6
+        );
     }
     #[test]
     fn settings_show_build_identity() {
