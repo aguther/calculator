@@ -18,7 +18,7 @@ Inputs are limited to 64 characters and history to 1,000 entries.
 ### Reviewing calculations
 
 Use the expand icon next to the info button to review the tape. Tick individual
-values to check them, or select a value to edit or delete it. Edits recompute
+values to check them, or use the pencil to edit or delete a value. Edits recompute
 later subtotals. Escape closes the editor or returns to the keypad. The CSV
 button exports committed rows, including operators, seconds, formatted durations,
 and check marks. Desktop exports go to Downloads (home directory if absent).

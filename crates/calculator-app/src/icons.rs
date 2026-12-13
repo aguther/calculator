@@ -1,6 +1,7 @@
 //! Original Lucide SVG geometry, rendered identically on desktop and WASM.
 use eframe::egui::{self, Color32, Vec2};
 pub enum Icon {
+    Pencil,
     Back,
     Download,
     Redo,
@@ -16,6 +17,10 @@ pub enum Icon {
 }
 pub fn paint(ui: &egui::Ui, center: egui::Pos2, size: f32, icon: Icon, color: Color32) {
     let (uri, svg) = match icon {
+        Icon::Pencil => (
+            "bytes://lucide-pencil.svg",
+            include_str!("../../../assets/icons/pencil.svg"),
+        ),
         Icon::Back => (
             "bytes://lucide-arrow-left.svg",
             include_str!("../../../assets/icons/arrow-left.svg"),

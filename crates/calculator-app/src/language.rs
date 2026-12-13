@@ -190,8 +190,8 @@ impl Language {
             (Text::Sign, Self::English) => "Change sign",
             (Text::Percent, Self::German) => "Prozent",
             (Text::Percent, Self::English) => "Percent",
-            (Text::ReviewHint, Self::German) => "Haken zum Prüfen · Wert zum Bearbeiten",
-            (Text::ReviewHint, Self::English) => "Tick to verify · Tap a value to edit",
+            (Text::ReviewHint, Self::German) => "Haken zum Prüfen · Stift zum Bearbeiten",
+            (Text::ReviewHint, Self::English) => "Tick to verify · Tap the pencil to edit",
             (Text::Language, Self::German) => "Sprache",
             (Text::Language, Self::English) => "Language",
         }

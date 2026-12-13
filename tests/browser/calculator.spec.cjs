@@ -254,7 +254,7 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  await page.keyboard.type('99');
  await expect(status).toContainText('2:15');
  await tap(34,144);
- await tap(335,110);
+ await tap(68,110);
  await tap(150,390);
  await page.keyboard.press('Control+a');
  await page.keyboard.type('2:15');
@@ -270,7 +270,7 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  expect(csv).toContain('2;value;add;2700;seconds;true;0:45');
  expect(csv).toContain('3;subtotal;;10800;seconds;false;3:00');
  // Discard a draft and leave review using the toolbar.
- await tap(335,110);
+ await tap(68,110);
  await tap(150,384);
  await page.keyboard.press('Control+a');
  await page.keyboard.type('8:00');
@@ -301,7 +301,7 @@ test('touch editing keeps the viewport scale and allows cancellation with a keyb
   const scale=()=>page.evaluate(()=>visualViewport.scale);
   const initialScale=await scale();
   await tap(314,34);
-  await tap(300,110);
+  await tap(68,110);
   await tap(200,383);
   const input=page.locator('body > input[type="text"]');
   await expect(input).toBeFocused();

@@ -867,12 +867,29 @@ impl CalculatorApp {
                                 timeline.checked.remove(&i);
                             }
                         }
-                        rect.min.x += 34.;
-                        if ui
-                            .interact(rect, ui.id().with(("edit", i)), egui::Sense::click())
-                            .on_hover_text(self.language.text(Text::Edit))
-                            .clicked()
-                        {
+                        let pencil = check.translate(Vec2::new(34., 0.));
+                        let response = ui.put(
+                            pencil,
+                            buttons::PressButton::new(
+                                "",
+                                pencil.size(),
+                                self.theme.surface(),
+                                ui.visuals().text_color(),
+                            )
+                            .radius(10.),
+                        );
+                        let label = format!("{} · {number}", self.language.text(Text::Edit));
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label)
+                        });
+                        icons::paint(
+                            ui,
+                            buttons::face_center(ui, &response),
+                            17.,
+                            icons::Icon::Pencil,
+                            ui.visuals().text_color(),
+                        );
+                        if response.on_hover_text(label).clicked() {
                             let raw = if self.calculator.mode == Mode::Time && !scalar {
                                 self.calculator.label(*value, false).replace(' ', "")
                             } else {
@@ -886,23 +903,36 @@ impl CalculatorApp {
                             });
                         }
                     }
+                    if self.review.open {
+                        rect.min.x += 70.;
+                    }
                     let base_left = rect.left();
-                    let visible_depth = depth.min(8);
-                    let indentation =
-                        (visible_depth as f32 * 12.0).min((rect.width() - 220.0).max(0.0));
-                    let rail_step = if visible_depth > 0 {
-                        indentation / visible_depth as f32
-                    } else {
-                        0.0
-                    };
-                    rect.min.x += indentation;
+                    // Keep the spacing constant across the entire tape, including group boundaries.
+                    let closing = matches!(step, Step::Close);
+                    let boundary = group_header || closing;
+                    let rail_step = ((rect.width() - 174.) / 8.).clamp(4., 12.);
+                    let limit = (((rect.width() - 174.) / rail_step).floor() as usize).min(8);
+                    let visible_depth = (depth + usize::from(boundary)).min(limit);
+                    rect.min.x += visible_depth as f32 * rail_step;
                     for level in 0..visible_depth {
-                        let x = base_left + level as f32 * rail_step + 2.0;
-                        ui.painter().vline(
-                            x,
-                            rect.top() - 3.0..=rect.bottom() + 3.0,
-                            egui::Stroke::new(2.0_f32, self.theme.accent().gamma_multiply(0.4)),
-                        );
+                        let x = base_left + level as f32 * rail_step + 1.;
+                        let endpoint = boundary && level == depth;
+                        let top = if endpoint && group_header {
+                            rect.center().y
+                        } else {
+                            rect.top() - 1.
+                        };
+                        let bottom = if endpoint && closing {
+                            rect.center().y
+                        } else {
+                            rect.bottom() + 1.
+                        };
+                        let stroke =
+                            egui::Stroke::new(1.5_f32, self.theme.accent().gamma_multiply(0.65));
+                        ui.painter().vline(x, top..=bottom, stroke);
+                        if endpoint {
+                            ui.painter().hline(x..=rect.left(), rect.center().y, stroke);
+                        }
                     }
                     let fill = if sum || group_header {
                         self.theme.accent().gamma_multiply(0.12)
@@ -1971,6 +2001,61 @@ mod history_alignment_tests {
             assert!(
                 (rects[0].right() - l.right()).abs() < 1.0,
                 "Numeric alignment depends on history side: {right:?} vs {left:?}"
+            );
+        }
+    }
+    #[test]
+    fn expanded_group_lines_connect_each_header_to_its_subtotal() {
+        let ctx = egui::Context::default();
+        configure_fonts(&ctx);
+        egui_extras::install_image_loaders(&ctx);
+        let mut app = CalculatorApp::default();
+        app.review.open = true;
+        for key in "((1+1+1)+2+2)+3+3=".chars() {
+            app.dispatch(Action::from_char(key).unwrap());
+        }
+        let output = ctx.run(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    Vec2::new(402., 765.),
+                )),
+                ..Default::default()
+            },
+            |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.;
+                    app.tape(ui, 650.);
+                });
+            },
+        );
+        let mut lines = std::collections::BTreeMap::<i32, Vec<_>>::new();
+        let mut centers = Vec::new();
+        for clipped in output.shapes {
+            match clipped.shape {
+                egui::Shape::LineSegment { points: [a, b], .. } if a.x == b.x => {
+                    lines
+                        .entry(a.x.round() as i32)
+                        .or_default()
+                        .push((a.y, b.y));
+                }
+                egui::Shape::Text(t)
+                    if matches!(t.galley.text(), "Group" | "Gruppe" | "0:03" | "0:07") =>
+                {
+                    centers.push(t.pos.y + t.galley.size().y * 0.5)
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(lines.len(), 2);
+        // The last two operands are also 0:03. Only the first four labels bound groups.
+        for (i, segments) in lines.values().enumerate() {
+            assert!((segments[0].0 - centers[i]).abs() < 1.);
+            assert!((segments.last().unwrap().1 - centers[3 - i]).abs() < 1.);
+            assert!(
+                segments
+                    .windows(2)
+                    .all(|pair| (pair[0].1 - pair[1].0).abs() < 0.1)
             );
         }
     }
