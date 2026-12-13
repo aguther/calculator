@@ -36,6 +36,9 @@ def finalize(dist: Path) -> str:
             "/" + file.relative_to(dist).as_posix()
             for file in dist.rglob("*")
             if file.is_file()
+            # Artifact uploads omit hidden paths, including Trunk's .trunk-lock.
+            # A single missing URL rejects the entire service worker install.
+            and not any(part.startswith(".") for part in file.relative_to(dist).parts)
             and file.name
             not in ("sw.js", "_headers", "build-info.json", "THIRD_PARTY_LICENSES.txt")
         )

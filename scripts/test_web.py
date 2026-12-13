@@ -26,7 +26,12 @@ class WebBuildTests(unittest.TestCase):
                 "export default async function init(){}"
             )
             (dist / "app-abcdef1234_bg.wasm").write_bytes(b"wasm")
+            lock = dist / ".trunk-lock"
+            lock.write_text("internal")
             first = module.finalize(dist)
+            self.assertNotIn(".trunk-lock", (dist / "sw.js").read_text())
+            self.assertNotIn(".trunk-lock", (dist / "build-info.json").read_text())
+            lock.write_text("changed")
             html = (dist / "index.html").read_text()
             self.assertNotIn("await init", html)
             self.assertIn("loader-", html)
@@ -184,6 +189,9 @@ class DeploymentVerificationTests(unittest.TestCase):
                     self.end_headers()
                     return
                 paths.append(self.path)
+                if self.path == "/missing.js":
+                    self.send_error(404)
+                    return
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(payloads.pop(0))
@@ -202,6 +210,14 @@ class DeploymentVerificationTests(unittest.TestCase):
                     delay=0,
                 )
                 self.assertEqual(paths, ["/build-info.json", "/build-info.json"])
+                payloads.append(b'{"build":"verified"}')
+                with self.assertRaisesRegex(SystemExit, "missing.js.*404"):
+                    deploy.verify(
+                        "http://127.0.0.1:" + str(server.server_port),
+                        "verified",
+                        attempts=1,
+                        assets=["/missing.js"],
+                    )
                 payloads.append(b'{"build":"stale"}')
                 with self.assertRaisesRegex(
                     SystemExit, "Expected build verified, received stale"
