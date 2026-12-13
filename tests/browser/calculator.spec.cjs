@@ -284,3 +284,39 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  await tap(335,380);
  await expect(status).toContainText('3:00');
 });
+
+test('touch editing keeps the viewport scale and allows cancellation with a keyboard',async({browser,browserName})=>{
+ const viewport={width:390,height:780};
+ const context=await browser.newContext({hasTouch:true,isMobile:browserName!=='firefox',viewport});
+ try{
+  const page=await context.newPage();
+  await ready(page);
+  const tap=async(x,y)=>{
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))));
+   await page.touchscreen.tap(x,y);
+  };
+  await page.keyboard.type('130+45=');
+  const status=page.locator('#calculator-status');
+  await expect(status).toContainText('2:15');
+  const scale=()=>page.evaluate(()=>visualViewport.scale);
+  const initialScale=await scale();
+  await tap(314,34);
+  await tap(300,110);
+  await tap(200,383);
+  const input=page.locator('body > input[type="text"]');
+  await expect(input).toBeFocused();
+  expect(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  expect(await scale()).toBe(initialScale);
+  // Model the reduced visible area while the software keyboard is open.
+  await page.setViewportSize({width:390,height:390});
+  await expect(page.locator('canvas')).toHaveCSS('height','390px');
+  await tap(172,246);
+  await expect(input).not.toBeFocused();
+  await page.setViewportSize(viewport);
+  await expect(page.locator('canvas')).toHaveCSS('height','780px');
+  await tap(54,34);
+  await tap(335,380);
+  await expect(status).toContainText('2.25 h');
+  expect(await scale()).toBe(initialScale);
+ }finally{await context.close();}
+});
