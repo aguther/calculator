@@ -4,8 +4,9 @@ struct Smoke {
     frames: u8,
 }
 impl App for Smoke {
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
-        self.app.update(ctx, frame);
+    fn ui(&mut self, root: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
+        self.app.ui(root, frame);
         self.frames += 1;
         if self.frames >= 3 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);

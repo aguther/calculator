@@ -20,7 +20,7 @@ impl CalculatorApp {
         let width = (ctx.content_rect().width() - 48.0).clamp(220.0, 360.0);
         let height = (ctx.content_rect().height() - 100.0).max(220.0);
         egui::Window::new(self.language.text(Text::InformationSettings))
-            .id(egui::Id::new("calculator-settings"))
+            .id(egui::Id::unique("calculator-settings"))
             .title_bar(false)
             .collapsible(false)
             .resizable(false)
@@ -85,7 +85,7 @@ impl CalculatorApp {
                     );
                     response.widget_info(|| {
                         egui::WidgetInfo::selected(
-                            egui::WidgetType::Button,
+                            egui::Role::Button,
                             true,
                             selected,
                             self.language.text(label),
@@ -364,7 +364,7 @@ impl CalculatorApp {
         );
         ui.label(RichText::new(format!("Commit: {COMMIT}")).small().weak());
         let text = serde_json::to_string_pretty(&serde_json::json!({"version":VERSION,"commit":COMMIT,"viewport":{"width":size.x,"height":size.y,"pixelsPerPoint":ctx.pixels_per_point()},"theme":self.theme,"language":self.language,"browser":browser})).unwrap_or_default();
-        let copied = ui.id().with("diagnostics-copied");
+        let copied = ui.scope_id().with("diagnostics-copied");
         let now = ctx.input(|i| i.time);
         let recent = ctx
             .data(|d| d.get_temp::<f64>(copied))
@@ -418,12 +418,13 @@ mod tests {
                     ..Default::default()
                 };
                 for _ in 0..3 {
-                    let output = ctx.run(
+                    let output = crate::headless_ui(
+                        &ctx,
                         egui::RawInput {
                             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
                             ..Default::default()
                         },
-                        |ctx| app.settings(ctx),
+                        |ui| app.settings(ui.ctx()),
                     );
                     for clipped in &output.shapes {
                         if let egui::Shape::Text(text) = &clipped.shape
@@ -458,7 +459,8 @@ mod interaction_tests {
         app: &mut CalculatorApp,
         events: Vec<egui::Event>,
     ) -> egui::FullOutput {
-        ctx.run(
+        crate::headless_ui(
+            ctx,
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -467,7 +469,7 @@ mod interaction_tests {
                 events,
                 ..Default::default()
             },
-            |ctx| app.settings(ctx),
+            |ui| app.settings(ui.ctx()),
         )
     }
     fn center(output: &egui::FullOutput, label: &str) -> egui::Pos2 {

@@ -141,7 +141,7 @@ impl CalculatorApp {
             color,
         );
         response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, active, self.language.text(tip))
+            egui::WidgetInfo::labeled(egui::Role::Button, active, self.language.text(tip))
         });
         if response.on_hover_text(self.language.text(tip)).clicked() && active {
             if redo {
@@ -244,7 +244,7 @@ impl CalculatorApp {
         if let Some((text, until)) = &self.review.message
             && ctx.input(|i| i.time) < *until
         {
-            egui::Area::new("notice".into())
+            egui::Area::new(egui::Id::unique("notice"))
                 .anchor(egui::Align2::CENTER_TOP, [0., 12.])
                 .order(egui::Order::Tooltip)
                 .show(ctx, |ui| {
@@ -265,7 +265,7 @@ impl CalculatorApp {
         let theme = self.theme;
         let (danger, danger_fill) = theme.danger_colors();
         let (confirm, success) = theme.confirm_colors();
-        egui::Modal::new("edit".into())
+        egui::Modal::new(egui::Id::unique("edit"))
             .frame(
                 egui::Frame::new()
                     .fill(theme.panel())
@@ -290,11 +290,11 @@ impl CalculatorApp {
                     .show(ui, |ui| {
                         ui.add(
                             egui::TextEdit::singleline(&mut edit.raw)
-                                .frame(false)
+                                .frame(egui::Frame::NONE)
                                 .desired_width(width - 24.)
                                 .font(bold_font(25.))
                                 .text_color(theme.accent())
-                                .horizontal_align(egui::Align::Max),
+                                .align(egui::Align2::RIGHT_CENTER),
                         )
                     });
                 if input.inner.changed() {

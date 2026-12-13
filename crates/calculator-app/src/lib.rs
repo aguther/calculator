@@ -9,6 +9,18 @@ use calculator_core::{Action, Calculator, Mode, Step, format_number};
 use eframe::egui::{self, Color32, Vec2};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+#[cfg(test)]
+fn headless_ui(
+    ctx: &egui::Context,
+    input: egui::RawInput,
+    draw: impl FnMut(&mut egui::Ui),
+) -> egui::FullOutput {
+    let mut output = ctx.run_ui(input, draw);
+    // Headless tests inspect shapes and events without a GPU texture backend.
+    output.textures_delta.clear();
+    output
+}
+
 mod language;
 mod review;
 pub use language::Language;
@@ -211,7 +223,7 @@ fn settings_switch(ui: &mut egui::Ui, value: &mut bool, label: &str, enabled: bo
             response.mark_changed();
         }
         response.widget_info(|| {
-            egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, *value, label)
+            egui::WidgetInfo::selected(egui::Role::CheckBox, enabled, *value, label)
         });
         let amount = ui.ctx().animate_bool(response.id, *value);
         let track = egui::Rect::from_center_size(
@@ -299,11 +311,11 @@ fn paint_text(
     }
     ui.interact(
         rect,
-        ui.id()
+        ui.scope_id()
             .with(("text", text, rect.min.x.to_bits(), rect.min.y.to_bits())),
         egui::Sense::hover(),
     )
-    .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
+    .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
     let mut font = if bold {
         bold_font(size)
     } else {
@@ -637,11 +649,7 @@ impl CalculatorApp {
         if let Some(hint) = hint {
             response.clone().on_hover_text(self.language.text(hint));
             response.widget_info(|| {
-                egui::WidgetInfo::labeled(
-                    egui::WidgetType::Button,
-                    enabled,
-                    self.language.text(hint),
-                )
+                egui::WidgetInfo::labeled(egui::Role::Button, enabled, self.language.text(hint))
             });
             let icon = match action {
                 Action::CycleTime => icons::Icon::Cycle,
@@ -663,7 +671,7 @@ impl CalculatorApp {
         if matches!(action, Action::Backspace) {
             response.widget_info(|| {
                 egui::WidgetInfo::labeled(
-                    egui::WidgetType::Button,
+                    egui::Role::Button,
                     enabled,
                     self.language.text(Text::Backspace),
                 )
@@ -861,11 +869,14 @@ impl CalculatorApp {
                         let timeline = &mut self.review.modes[self.calculator.mode as usize];
                         let checked = timeline.checked.contains(&i);
                         let check = egui::Rect::from_min_size(rect.min, Vec2::splat(32.));
-                        let response =
-                            ui.interact(check, ui.id().with(("check", i)), egui::Sense::click());
+                        let response = ui.interact(
+                            check,
+                            ui.scope_id().with(("check", i)),
+                            egui::Sense::click(),
+                        );
                         response.widget_info(|| {
                             egui::WidgetInfo::selected(
-                                egui::WidgetType::Checkbox,
+                                egui::Role::CheckBox,
                                 true,
                                 checked,
                                 format!("{} {number}", self.language.text(Text::Checked)),
@@ -906,7 +917,7 @@ impl CalculatorApp {
                         );
                         let label = format!("{} · {number}", self.language.text(Text::Edit));
                         response.widget_info(|| {
-                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &label)
+                            egui::WidgetInfo::labeled(egui::Role::Button, true, &label)
                         });
                         icons::paint(
                             ui,
@@ -1046,7 +1057,7 @@ impl CalculatorApp {
                 }
                 column
             });
-        let offset = output.state.offset.y;
+        let offset = output.state.clamped_offset().y;
         self.review.scroll = Some((
             self.review.open,
             offset,
@@ -1141,7 +1152,7 @@ impl CalculatorApp {
         );
         response.widget_info(|| {
             egui::WidgetInfo::labeled(
-                egui::WidgetType::Button,
+                egui::Role::Button,
                 true,
                 self.language.text(Text::InformationSettings),
             )
@@ -1198,11 +1209,7 @@ impl CalculatorApp {
             .radius(100.0),
         );
         undo.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::WidgetType::Button,
-                true,
-                self.language.text(Text::Undo),
-            )
+            egui::WidgetInfo::labeled(egui::Role::Button, true, self.language.text(Text::Undo))
         });
         let undo_center = buttons::face_center(ui, &undo);
         if undo.on_hover_text(self.language.text(Text::Undo)).clicked() {
@@ -1287,7 +1294,7 @@ impl CalculatorApp {
         if ui
             .interact(
                 display_rect,
-                ui.id().with("copy-display"),
+                ui.scope_id().with("copy-display"),
                 egui::Sense::click(),
             )
             .clicked()
@@ -1489,7 +1496,8 @@ impl eframe::App for CalculatorApp {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+    fn ui(&mut self, root: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let ctx = &root.ctx().clone();
         let events = ctx.input(|i| i.events.clone());
         let size = ctx.content_rect().size();
         if self.viewport_size.is_some_and(|old| old != size) {
@@ -1510,7 +1518,7 @@ impl eframe::App for CalculatorApp {
                     .fill(self.theme.background())
                     .inner_margin(10.0),
             )
-            .show(ctx, |ui| {
+            .show(root, |ui| {
                 if self.settings_open {
                     ui.disable();
                 }
@@ -1612,7 +1620,7 @@ mod rendering_tests {
                     ..Default::default()
                 };
                 eframe::App::raw_input_hook(&mut app, &ctx, &mut raw);
-                let _ = ctx.run(raw, |ctx| {
+                let _ = crate::headless_ui(&ctx, raw, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
                         clicks += ui
                             .add_sized([100.0, 100.0], egui::Button::new("1"))
@@ -1651,7 +1659,7 @@ mod rendering_tests {
                     raw.events.insert(0, egui::Event::WindowFocused(true));
                 }
                 eframe::App::raw_input_hook(&mut app, &ctx, &mut raw);
-                let _ = ctx.run(raw, |ctx| {
+                let _ = crate::headless_ui(&ctx, raw, |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
                         clicks += ui
                             .add_sized([100.0, 100.0], egui::Button::new("1"))
@@ -1684,7 +1692,8 @@ mod rendering_tests {
                 };
                 for _ in 0..3 {
                     app.targets.clear();
-                    let _ = ctx.run(
+                    let _ = crate::headless_ui(
+                        &ctx,
                         egui::RawInput {
                             screen_rect: Some(egui::Rect::from_min_size(
                                 egui::Pos2::ZERO,
@@ -1767,7 +1776,8 @@ mod rendering_tests {
         }
         let mut visible = false;
         for _ in 0..3 {
-            let output = ctx.run(
+            let output = crate::headless_ui(
+                &ctx,
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -1821,7 +1831,8 @@ mod rendering_tests {
             }
             let mut found = false;
             for _ in 0..3 {
-                let output = ctx.run(
+                let output = crate::headless_ui(
+                    &ctx,
                     egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
@@ -1954,7 +1965,8 @@ mod history_alignment_tests {
         }
         let mut rows = Vec::new();
         for _ in 0..3 {
-            let output = ctx.run(
+            let output = crate::headless_ui(
+                &ctx,
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -2040,7 +2052,8 @@ mod history_alignment_tests {
         for key in "((1+1+1)+2+2)+3+3=".chars() {
             app.dispatch(Action::from_char(key).unwrap());
         }
-        let output = ctx.run(
+        let output = crate::headless_ui(
+            &ctx,
             egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(
                     egui::Pos2::ZERO,
@@ -2100,7 +2113,8 @@ mod history_alignment_tests {
         let mut labels = Vec::new();
         let mut rows = Vec::new();
         for _ in 0..3 {
-            let output = ctx.run(
+            let output = crate::headless_ui(
+                &ctx,
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
@@ -2163,6 +2177,9 @@ mod history_alignment_tests {
             fn set_string(&mut self, key: &str, value: String) {
                 self.data.insert(key.into(), value);
             }
+            fn remove_string(&mut self, key: &str) {
+                self.data.remove(key);
+            }
             fn flush(&mut self) {}
         }
         use eframe::{App, Storage};
@@ -2214,6 +2231,8 @@ mod settings_footer_tests {
                     vec![
                         egui::Event::PointerMoved(egui::pos2(200.0, height * 0.5)),
                         egui::Event::MouseWheel {
+                            phase: egui::TouchPhase::Move,
+                            source: egui::MouseWheelSource::Unknown,
                             unit: egui::MouseWheelUnit::Point,
                             delta: Vec2::new(0.0, -200.0),
                             modifiers: egui::Modifiers::default(),
@@ -2222,7 +2241,8 @@ mod settings_footer_tests {
                 } else {
                     Vec::new()
                 };
-                let output = ctx.run(
+                let output = crate::headless_ui(
+                    &ctx,
                     egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(
                             egui::Pos2::ZERO,
@@ -2231,7 +2251,7 @@ mod settings_footer_tests {
                         events,
                         ..Default::default()
                     },
-                    |ctx| app.settings(ctx),
+                    |ui| app.settings(ui.ctx()),
                 );
                 if frame >= 2 {
                     let rect = output
@@ -2268,7 +2288,8 @@ mod mode_shortcut_tests {
     use super::*;
     fn press(app: &mut CalculatorApp, key: egui::Key) {
         let ctx = egui::Context::default();
-        let _ = ctx.run(
+        let _ = crate::headless_ui(
+            &ctx,
             egui::RawInput {
                 events: vec![egui::Event::Key {
                     key,
@@ -2279,7 +2300,7 @@ mod mode_shortcut_tests {
                 }],
                 ..Default::default()
             },
-            |ctx| app.keyboard(ctx),
+            |ui| app.keyboard(ui.ctx()),
         );
     }
     #[test]
@@ -2300,12 +2321,13 @@ mod mode_shortcut_tests {
                 modifiers: egui::Modifiers::default(),
             })
             .collect();
-        let _ = ctx.run(
+        let _ = crate::headless_ui(
+            &ctx,
             egui::RawInput {
                 events,
                 ..Default::default()
             },
-            |ctx| app.keyboard(ctx),
+            |ui| app.keyboard(ui.ctx()),
         );
         assert!(!app.settings_open);
         assert_eq!(app.calculator.mode, Mode::Number);
@@ -2351,12 +2373,13 @@ mod settings_navigation_tests {
             };
             let mut labels = Vec::new();
             for _ in 0..3 {
-                let output = ctx.run(
+                let output = crate::headless_ui(
+                    &ctx,
                     egui::RawInput {
                         screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
                         ..Default::default()
                     },
-                    |ctx| app.settings(ctx),
+                    |ui| app.settings(ui.ctx()),
                 );
                 labels = output
                     .shapes
@@ -2392,7 +2415,8 @@ mod quick_touch_feedback_tests {
         time: f64,
         events: Vec<egui::Event>,
     ) -> egui::FullOutput {
-        ctx.run(
+        crate::headless_ui(
+            ctx,
             egui::RawInput {
                 time: Some(time),
                 events,
@@ -2402,7 +2426,7 @@ mod quick_touch_feedback_tests {
                 )),
                 ..Default::default()
             },
-            |ctx| app.update(ctx, &mut eframe::Frame::_new_kittest()),
+            |ui| app.ui(ui, &mut eframe::Frame::_new_kittest()),
         )
     }
     fn seven_height(output: &egui::FullOutput) -> f32 {

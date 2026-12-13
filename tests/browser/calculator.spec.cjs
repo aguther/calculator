@@ -303,7 +303,7 @@ test('touch editing keeps the viewport scale and allows cancellation with a keyb
   await tap(314,34);
   await tap(68,110);
   await tap(200,383);
-  const input=page.locator('body > input[type="text"]');
+  const input=page.locator('#calculator-canvas + input[type="text"]');
   await expect(input).toBeFocused();
   expect(await input.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   expect(await scale()).toBe(initialScale);

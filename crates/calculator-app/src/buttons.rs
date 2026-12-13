@@ -62,7 +62,7 @@ impl Widget for PressButton<'_> {
         let (rect, response) = ui.allocate_exact_size(self.size, Sense::click());
         response.widget_info(|| {
             egui::WidgetInfo::selected(
-                egui::WidgetType::Button,
+                egui::Role::Button,
                 ui.is_enabled(),
                 self.selected,
                 self.text,
@@ -189,7 +189,8 @@ mod tests {
             (0.090, false),
         ] {
             let mut hit = egui::Rect::NOTHING;
-            let output = ctx.run(
+            let output = crate::headless_ui(
+                &ctx,
                 egui::RawInput {
                     time: Some(time),
                     ..Default::default()
@@ -258,7 +259,8 @@ mod tests {
             (0.5, false),
         ] {
             let mut y = 0.0;
-            let _ = ctx.run(
+            let _ = crate::headless_ui(
+                &ctx,
                 egui::RawInput {
                     time: Some(time),
                     ..Default::default()
