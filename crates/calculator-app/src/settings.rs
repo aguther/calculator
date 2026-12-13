@@ -45,39 +45,56 @@ impl CalculatorApp {
                     .weak(),
                 );
                 ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 6.0;
-                    let tab_width = (ui.available_width() - 12.0) / 3.0;
-                    for (tab, label) in [
-                        (SettingsTab::General, self.language.text(Text::General)),
-                        (SettingsTab::Help, self.language.text(Text::Help)),
-                        (
-                            SettingsTab::Diagnostics,
-                            self.language.text(Text::Diagnostics),
-                        ),
-                    ] {
-                        let selected = self.settings_tab == tab;
-                        if ui
-                            .add(
-                                PressButton::new(
-                                    label,
-                                    Vec2::new(tab_width, 44.0),
-                                    self.theme.surface(),
-                                    if selected {
-                                        self.theme.accent()
-                                    } else {
-                                        ui.visuals().text_color()
-                                    },
-                                )
-                                .font(bold_font(13.0))
-                                .selected(selected),
-                            )
-                            .clicked()
-                        {
-                            self.settings_tab = tab;
-                        }
+                let (bar, _) = ui.allocate_exact_size(
+                    Vec2::new(ui.available_width(), 44.),
+                    egui::Sense::hover(),
+                );
+                ui.painter().rect_filled(bar, 16., self.theme.background());
+                let inset = bar.shrink(4.);
+                let tab_width = inset.width() / 3.;
+                for (index, (tab, label)) in [
+                    (SettingsTab::General, Text::General),
+                    (SettingsTab::Help, Text::Help),
+                    (SettingsTab::Diagnostics, Text::Diagnostics),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let rect = egui::Rect::from_min_size(
+                        inset.min + Vec2::new(index as f32 * tab_width, 0.),
+                        Vec2::new(tab_width, inset.height()),
+                    );
+                    let selected = self.settings_tab == tab;
+                    let response = ui.put(
+                        rect,
+                        PressButton::new(
+                            self.language.text(label),
+                            rect.size(),
+                            if selected {
+                                self.theme.surface()
+                            } else {
+                                self.theme.background()
+                            },
+                            if selected {
+                                ui.visuals().text_color()
+                            } else {
+                                ui.visuals().weak_text_color()
+                            },
+                        )
+                        .font(bold_font((tab_width / 6.7).clamp(11., 15.))),
+                    );
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::WidgetType::Button,
+                            true,
+                            selected,
+                            self.language.text(label),
+                        )
+                    });
+                    if response.clicked() {
+                        self.settings_tab = tab;
                     }
-                });
+                }
                 ui.add_space(4.0);
                 let area = ui.available_rect_before_wrap();
                 let footer = egui::Rect::from_min_max(
