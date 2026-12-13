@@ -66,16 +66,21 @@ if ('serviceWorker' in navigator) {
   });
   /** Attach lifecycle checks to an existing registration, even after offline launch. */
   const watchUpdates = registration => {
+    // WebKit can expose a waiting worker during initial activation. Only
+    // advertise a fully installed replacement for the current controller.
+    const replacement = () => {
+      const current = navigator.serviceWorker.controller;
+      const waiting = registration.waiting;
+      return current && waiting !== current && waiting?.state === 'installed' ? waiting : null;
+    };
     const offer = () => {
-      if (registration.waiting && navigator.serviceWorker.controller) {
-        updateButton.hidden = false;
-        updateShellLabels();
-      }
+      updateButton.hidden = !replacement();
+      if (!updateButton.hidden) updateShellLabels();
     };
     const watchInstalling = () => registration.installing?.addEventListener('statechange', offer);
     registration.addEventListener('updatefound', watchInstalling);
     watchInstalling();
-    updateButton.addEventListener('click', () => registration.waiting?.postMessage({type:'ACTIVATE_UPDATE'}));
+    updateButton.addEventListener('click', () => replacement()?.postMessage({type:'ACTIVATE_UPDATE'}));
     let checking = false;
     const check = async () => {
       offer();

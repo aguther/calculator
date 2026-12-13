@@ -8,7 +8,7 @@ async function app({offline=false,failUpdate=false}={}){
  const windowEvents={},documentEvents={},workerEvents={},intervals=[];
  let checks=0,activations=0,reloads=0;
  const update={hidden:true,setAttribute(){},addEventListener(name,fn){this[name]=fn;}};
- const waiting={postMessage(message){assert.equal(message.type,'ACTIVATE_UPDATE');activations++;}};
+ const waiting={state:"installed",postMessage(message){assert.equal(message.type,'ACTIVATE_UPDATE');activations++;}};
  const registration={waiting:null,installing:null,addEventListener(name,fn){workerEvents[name]=fn;},async update(){checks++;if(failUpdate)throw Error('Offline');}};
  const navigator={onLine:!offline,serviceWorker:{controller:{},async getRegistration(){return registration;},async register(){return registration;},addEventListener(){}}};
  const document={hidden:false,documentElement:{setAttribute(){},style:{setProperty(){}}},querySelector(){return update;},addEventListener(name,fn){documentEvents[name]=fn;}};
@@ -44,6 +44,21 @@ test('offline startup keeps existing registration connected for later update che
  a.registration.waiting=a.waiting;a.windowEvents.focus?.();await a.settle();
  assert.equal(a.update.hidden,false);assert.equal(a.activations(),0);assert.equal(a.reloads(),0);
  a.update.click();assert.equal(a.activations(),1);
+});
+
+test('only an installed replacement may be offered and activated',async()=>{
+ const a=await app();
+ a.registration.waiting=a.navigator.serviceWorker.controller;
+ a.windowEvents.focus();await a.settle();
+ assert.equal(a.update.hidden,true);
+ a.registration.waiting=a.waiting;
+ for(const state of ['installing','installed','activating','activated']){
+  a.waiting.state=state;
+  a.windowEvents.focus();await a.settle();
+  assert.equal(a.update.hidden,state!=='installed');
+  a.update.click();
+ }
+ assert.equal(a.activations(),1);
 });
 
 test('failed update checks remain retryable and concurrent wake events share one request',async()=>{
