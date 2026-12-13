@@ -26,7 +26,13 @@ class DistributionTests(unittest.TestCase):
         installer = (folder / f"{PACKAGE}.installer.yaml").read_text()
         script = (ROOT / "packaging/windows/calculator.iss").read_text()
         app_id = script.split("AppId={")[1].splitlines()[0]
-        self.assertIn(f"ProductCode: '{app_id}_is1'", installer)
+        self.assertIn(
+            f"ProductCode: '{app_id}_is1'\n"
+            "AppsAndFeaturesEntries:\n"
+            f"  - DisplayName: Calculator {self.version}\n"
+            f"    ProductCode: '{app_id}_is1'\nInstallers:",
+            installer,
+        )
         self.assertIn(f"/v{self.version}/{self.setup.name}", installer)
         digest = hashlib.sha256(self.setup.read_bytes()).hexdigest().upper()
         self.assertEqual(installer.count(f"InstallerSha256: {digest}"), 2)

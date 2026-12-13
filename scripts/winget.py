@@ -6,6 +6,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "AGuther.Calculator"
+PRODUCT_CODE = "{ACD74393-EE88-4BCE-B749-53AC72E8AC83}_is1"
 URL = "https://github.com/aguther/calculator"
 
 
@@ -37,7 +38,10 @@ ShortDescription: Calculate times and numbers with a reviewable calculation hist
 ReleaseNotesUrl: {URL}/releases/tag/v{version}""")
     write("installer", ".installer", f"""InstallerType: inno
 UpgradeBehavior: install
-ProductCode: '{{ACD74393-EE88-4BCE-B749-53AC72E8AC83}}_is1'
+ProductCode: '{PRODUCT_CODE}'
+AppsAndFeaturesEntries:
+  - DisplayName: Calculator {version}
+    ProductCode: '{PRODUCT_CODE}'
 Installers:
   - Architecture: x64
     Scope: user
