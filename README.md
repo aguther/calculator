@@ -46,7 +46,7 @@ and Node.js >=24 for web builds and tests. Linux build dependencies are listed i
 
 ```sh
 cargo run -p calculator
-cargo install trunk --version 0.21.14 --locked
+cargo install trunk --version 0.22.2 --locked
 trunk serve
 ```
 

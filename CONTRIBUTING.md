@@ -10,7 +10,7 @@ of `simple-calculator`; do not modify or deploy the original project.
    Install platform build dependencies from [CI](.github/workflows/ci.yml).
 2. Run `cargo test --workspace --locked` and `cargo run -p calculator` to establish
    a native baseline. A graphical session is required for the latter.
-3. Install Trunk 0.21.14 with `cargo install trunk --version 0.21.14 --locked`.
+3. Install Trunk 0.22.2 with `cargo install trunk --version 0.22.2 --locked`.
    Use `trunk serve` for UI iteration, or `python scripts/build-web.py` followed
    by `node scripts/server.cjs` to exercise offline installation and updates.
 4. Run `npm ci` and `npx playwright install chromium firefox webkit` before browser
@@ -50,3 +50,16 @@ Pushes to `main` automatically deploy only the checked `calculator-dev` artifact
 Production publication requires an explicitly requested version release and the
 [release procedure](docs/releases.md). Include version-specific release notes;
 do not move an existing version tag or replace differing release assets.
+
+## CI dependency checks
+
+Dependabot checks Cargo, npm and GitHub Actions weekly. CI caches Rust build
+dependencies and checksum-verified Trunk and cargo-audit tools. Run
+`cargo audit` and `npm audit --audit-level=high` to reproduce the audit gates.
+After building the web app, run `npx --no-install wrangler deploy --dry-run --config wrangler.dev.jsonc`
+and repeat with `wrangler.jsonc`. Both deployments verify the served build
+against the artifact before reporting success.
+
+The Ubuntu 24.04 runner builds native Linux artifacts in Ubuntu 22.04.
+Run `python scripts/check_glibc.py target/release/calculator` on Linux
+to verify that the binary requires at most glibc 2.35.

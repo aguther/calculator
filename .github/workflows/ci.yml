@@ -23,21 +23,46 @@ jobs:
         include:
           - os: windows-2022
             platform: windows-x64
-          - os: ubuntu-22.04
+          - os: ubuntu-24.04
             platform: linux-x64
+            # Keep the published binary compatible with glibc 2.35.
+            image: ubuntu:22.04
+    container: ${{ matrix.image }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
+      - name: Bootstrap Ubuntu build container
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates curl git build-essential unzip zstd lsb-release sudo xz-utils libicu70 libssl-dev python3 xauth
+          curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$RUNNER_TEMP/rustup.sh"
+          sh "$RUNNER_TEMP/rustup.sh" -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
       - name: Linux build dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libgl1-mesa-dri libwayland-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config xvfb
+        run: DEBIAN_FRONTEND=noninteractive apt-get install -y libx11-dev libxi-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxinerama-dev libxkbcommon-dev libxkbcommon-x11-dev libgl1-mesa-dri libwayland-dev libasound2-dev libudev-dev libdbus-1-dev pkg-config xvfb
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release/.fingerprint
+            target/release/deps
+            target/release/build
+            target/wasm32-unknown-unknown/release/.fingerprint
+            target/wasm32-unknown-unknown/release/deps
+            target/wasm32-unknown-unknown/release/build
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml') }}
       - run: rustup show
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -49,10 +74,14 @@ jobs:
         run: cargo doc --workspace --no-deps --locked
       - run: node scripts/reference-fixtures.cjs --check
       - run: python scripts/test_web.py
+      - run: python -m unittest discover -s scripts -p test_glibc.py
       - name: Verify Windows icon sources and resource parser
         run: python -m unittest discover -s scripts -p test_windows_icon.py
       - run: node --test tests/sw.test.cjs tests/viewport.test.cjs tests/audio.test.cjs tests/pwa-update.test.cjs tests/locale-shell.test.cjs
       - run: cargo build --release --locked -p calculator
+      - name: Check Linux ABI baseline
+        if: runner.os == 'Linux'
+        run: python scripts/check_glibc.py target/release/calculator
       - name: Desktop smoke test (Linux)
         if: runner.os == 'Linux'
         env:
@@ -71,22 +100,56 @@ jobs:
           path: release/*
           if-no-files-found: error
   web:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: npm
+      - uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/release/.fingerprint
+            target/release/deps
+            target/release/build
+            target/wasm32-unknown-unknown/release/.fingerprint
+            target/wasm32-unknown-unknown/release/deps
+            target/wasm32-unknown-unknown/release/build
+          key: rust-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', '.cargo/config.toml') }}
       - run: rustup show
-      - run: cargo install trunk --version 0.21.14 --locked
+      - name: Cache verified build tools
+        id: tools
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.local/bin/calculator-tools
+          key: tools-${{ runner.os }}-${{ runner.arch }}-trunk-0.22.2-audit-0.23.0
+      - name: Install Trunk and cargo-audit
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          tools="$HOME/.local/bin/calculator-tools"
+          mkdir -p "$tools"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-unknown-linux-gnu.tar.gz -o trunk.tgz
+          echo '26fca8a9952e46cd7d8b8b9a2e2c1786c090fc14b8e10b6678ab4d0f9f1a385f  trunk.tgz' | sha256sum -c -
+          tar -xzf trunk.tgz -C "$tools" trunk
+          curl -fsSL --retry 3 https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz -o audit.tgz
+          echo 'b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59  audit.tgz' | sha256sum -c -
+          tar -xzf audit.tgz -C "$tools" --strip-components=1 cargo-audit-x86_64-unknown-linux-gnu-v0.23.0/cargo-audit
+      - run: echo "$HOME/.local/bin/calculator-tools" >> "$GITHUB_PATH"
+      - run: cargo audit
       - run: cargo clippy --locked -p calculator --target wasm32-unknown-unknown -- -D warnings
       - run: python scripts/build-web.py
       - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npx --no-install wrangler deploy --dry-run --config wrangler.dev.jsonc
+      - run: npx --no-install wrangler deploy --dry-run --config wrangler.jsonc
       - run: npx playwright install --with-deps chromium firefox webkit
       - name: Software graphics for browser engines
         run: sudo apt-get install -y libgl1-mesa-dri libegl1 libxkbcommon-x11-0 xvfb
@@ -109,7 +172,7 @@ jobs:
     name: Deploy main to development
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [native, web]
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
       group: calculator-development
@@ -124,7 +187,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
           cache: npm
