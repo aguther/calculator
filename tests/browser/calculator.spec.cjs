@@ -250,7 +250,7 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  const status=page.locator('#calculator-status');
  await page.keyboard.type('130+45=');
  await expect(status).toContainText('2:15');
- await tap(240,253);
+ await tap(314,34);
  await page.keyboard.type('99');
  await expect(status).toContainText('2:15');
  await tap(34,144);
@@ -260,9 +260,9 @@ test('review, revise, undo, redo and download the time tape',async({page})=>{
  await page.keyboard.type('2:15');
  await tap(300,442);
  await expect(status).toContainText('3:00');
- await tap(173,742);
+ await tap(88,742);
  await expect(status).toContainText('2:15');
- await tap(207,742);
+ await tap(124,742);
  await expect(status).toContainText('3:00');
  const download=page.waitForEvent('download',{timeout:5000});
  await tap(350,26);

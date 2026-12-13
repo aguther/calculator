@@ -5,7 +5,6 @@ pub enum Icon {
     Download,
     Redo,
     Expand,
-    Collapse,
     Cycle,
     Sign,
     Percent,
@@ -32,10 +31,6 @@ pub fn paint(ui: &egui::Ui, center: egui::Pos2, size: f32, icon: Icon, color: Co
         Icon::Expand => (
             "bytes://lucide-maximize.svg",
             include_str!("../../../assets/icons/maximize.svg"),
-        ),
-        Icon::Collapse => (
-            "bytes://lucide-minimize.svg",
-            include_str!("../../../assets/icons/minimize.svg"),
         ),
         Icon::Cycle => (
             "bytes://lucide-arrow-right-left.svg",

@@ -100,59 +100,43 @@ impl CalculatorApp {
             self.dirty = true;
         }
     }
-    pub(super) fn history_buttons(&mut self, ui: &mut egui::Ui, value: egui::Rect) {
-        for (offset, icon, tip) in [
-            (57., icons::Icon::Redo, Text::Redo),
-            (
-                23.,
-                if self.review.open {
-                    icons::Icon::Collapse
-                } else {
-                    icons::Icon::Expand
-                },
-                if self.review.open {
-                    Text::Collapse
-                } else {
-                    Text::Expand
-                },
-            ),
-        ] {
-            let rect = egui::Rect::from_center_size(
-                egui::pos2(value.left() - offset, value.center().y),
-                Vec2::splat(32.),
-            );
-            let redo = matches!(tip, Text::Redo);
-            let active = !redo
-                || !self.review.modes[self.calculator.mode as usize]
-                    .redo
-                    .is_empty();
-            let color = if active {
-                self.theme.accent()
+    pub(super) fn history_button(&mut self, ui: &mut egui::Ui, rect: egui::Rect, tip: Text) {
+        let redo = matches!(tip, Text::Redo);
+        let icon = if redo {
+            icons::Icon::Redo
+        } else {
+            icons::Icon::Expand
+        };
+        let active = !redo
+            || !self.review.modes[self.calculator.mode as usize]
+                .redo
+                .is_empty();
+        let color = if active {
+            self.theme.accent()
+        } else {
+            ui.visuals().weak_text_color().gamma_multiply(0.45)
+        };
+        let response = ui.put(
+            rect,
+            buttons::PressButton::new("", rect.size(), self.theme.surface(), color)
+                .font(bold_font(20.)),
+        );
+        icons::paint(
+            ui,
+            buttons::face_center(ui, &response),
+            if redo { 22. } else { 18. },
+            icon,
+            color,
+        );
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::WidgetType::Button, active, self.language.text(tip))
+        });
+        if response.on_hover_text(self.language.text(tip)).clicked() && active {
+            if redo {
+                self.redo();
             } else {
-                ui.visuals().weak_text_color().gamma_multiply(0.45)
-            };
-            let response = ui.put(
-                rect,
-                buttons::PressButton::new("", rect.size(), self.theme.surface(), color)
-                    .font(bold_font(20.)),
-            );
-            icons::paint(
-                ui,
-                buttons::face_center(ui, &response),
-                if redo { 22. } else { 18. },
-                icon,
-                color,
-            );
-            response.widget_info(|| {
-                egui::WidgetInfo::labeled(egui::WidgetType::Button, active, self.language.text(tip))
-            });
-            if response.on_hover_text(self.language.text(tip)).clicked() && active {
-                if redo {
-                    self.redo();
-                } else {
-                    self.review.open = !self.review.open;
-                    self.touch.cancel();
-                }
+                self.review.open = true;
+                self.touch.cancel();
             }
         }
     }

@@ -743,7 +743,7 @@ impl CalculatorApp {
             );
         });
     }
-    fn tape(&mut self, ui: &mut egui::Ui, height: f32) {
+    fn tape(&mut self, ui: &mut egui::Ui, height: f32) -> egui::Rect {
         let mut scroll = egui::ScrollArea::vertical().id_salt((
             "tape",
             self.calculator.mode as usize,
@@ -765,6 +765,11 @@ impl CalculatorApp {
             .min_scrolled_height(height)
             .stick_to_bottom(true)
             .show(ui, |ui| {
+                // Reserve the same trailing column before checkboxes and group indentation.
+                let row = ui.available_rect_before_wrap().shrink2(Vec2::new(10., 0.));
+                let width = (row.width() * 0.32).clamp(78., 180.);
+                let column =
+                    egui::Rect::from_min_max(egui::pos2(row.right() - width, row.top()), row.max);
                 let mut number = 0;
                 let mut depth = 0usize;
                 let mut groups = Vec::new();
@@ -944,13 +949,8 @@ impl CalculatorApp {
                         true,
                         egui::Align::Center,
                     );
-                    let value_width = (inner.width() * 0.32)
-                        .clamp(78.0, 180.0)
-                        .min((inner.width() - 54.0).max(20.0));
-                    let value_rect = egui::Rect::from_min_max(
-                        egui::pos2(inner.right() - value_width, inner.top()),
-                        inner.max,
-                    );
+                    let value_rect =
+                        egui::Rect::from_min_max(egui::pos2(column.left(), inner.top()), inner.max);
                     paint_text(
                         ui,
                         value_rect,
@@ -985,6 +985,7 @@ impl CalculatorApp {
                         depth += 1;
                     }
                 }
+                column
             });
         let offset = output.state.offset.y;
         self.review.scroll = Some((
@@ -992,11 +993,13 @@ impl CalculatorApp {
             offset,
             offset + output.inner_rect.height() >= output.content_size.y - 1.,
         ));
+        output.inner
     }
     fn mode_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
         ui.painter().rect_filled(rect, 16.0, self.theme.panel());
         let inset = rect.shrink(5.0);
         let info_width = inset.height();
+        let expand_width = info_width.max(30.);
         #[cfg(target_arch = "wasm32")]
         if let Some(window) = web_sys::window()
             && let Some(document) = window.document()
@@ -1005,7 +1008,8 @@ impl CalculatorApp {
         {
             let bounds = canvas.get_bounding_client_rect();
             let scale = bounds.width() as f32 / ui.ctx().content_rect().width();
-            let x = bounds.left() as f32 + (inset.right() - info_width - 40.0) * scale;
+            let x =
+                bounds.left() as f32 + (inset.right() - info_width - expand_width - 44.0) * scale;
             let y = bounds.top() as f32 + (rect.center().y - 16.0) * scale;
             let visibility = if self.settings_open {
                 "hidden"
@@ -1017,7 +1021,12 @@ impl CalculatorApp {
                 &format!("left:{x}px;top:{y}px;visibility:{visibility}"),
             );
         }
-        let segment_width = (inset.width() - info_width - 48.0) * 0.5;
+        let expand = egui::Rect::from_min_size(
+            egui::pos2(inset.right() - info_width - 4. - expand_width, inset.top()),
+            Vec2::new(expand_width, inset.height()),
+        );
+        self.history_button(ui, expand, Text::Expand);
+        let segment_width = (expand.left() - inset.left() - 44.) * 0.5;
         for (index, mode, label) in [
             (0, Mode::Time, self.language.text(Text::Time)),
             (1, Mode::Number, self.language.text(Text::Number)),
@@ -1085,7 +1094,7 @@ impl CalculatorApp {
             self.settings_open = true;
         }
     }
-    fn total_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect) {
+    fn total_bar(&mut self, ui: &mut egui::Ui, rect: egui::Rect, column: egui::Rect) {
         let r = rect.shrink2(Vec2::new(12.0, 0.0));
         ui.painter().hline(
             rect.x_range(),
@@ -1098,9 +1107,10 @@ impl CalculatorApp {
             (Mode::Time, 2) => format!("{} min", format_number(seconds / 60.)),
             _ => self.calculator.label(seconds, false),
         };
-        let value_width = (r.width() * 0.3).clamp(76.0, 160.0);
-        let value_rect =
-            egui::Rect::from_min_max(egui::pos2(r.right() - value_width, r.top()), r.max);
+        let value_rect = egui::Rect::from_min_max(
+            egui::pos2(column.left(), r.top()),
+            egui::pos2(column.right(), r.bottom()),
+        );
         paint_text(
             ui,
             value_rect,
@@ -1110,11 +1120,14 @@ impl CalculatorApp {
             true,
             egui::Align::Max,
         );
-        self.history_buttons(ui, value_rect);
+
         let undo_rect = egui::Rect::from_center_size(
-            egui::pos2(value_rect.left() - 91.0, r.center().y),
+            egui::pos2(r.left() + 66., r.center().y),
             Vec2::splat(34.0),
         );
+        let redo_rect =
+            egui::Rect::from_center_size(undo_rect.center() + Vec2::new(36., 0.), Vec2::splat(34.));
+        self.history_button(ui, redo_rect, Text::Redo);
         let undo = ui.put(
             undo_rect,
             buttons::PressButton::new(
@@ -1145,7 +1158,7 @@ impl CalculatorApp {
         );
         paint_text(
             ui,
-            egui::Rect::from_min_max(r.min, egui::pos2(r.left() + 60.0, r.bottom())),
+            egui::Rect::from_min_max(r.min, egui::pos2(undo_rect.left() - 4., r.bottom())),
             self.language.text(Text::Total),
             11.0,
             ui.visuals().weak_text_color(),
@@ -1154,8 +1167,8 @@ impl CalculatorApp {
         );
         if self.calculator.mode == Mode::Time && self.review.format != 2 {
             let minutes = egui::Rect::from_min_max(
-                egui::pos2(r.left() + 64.0, r.top()),
-                egui::pos2(undo_rect.left() - 6.0, r.bottom()),
+                egui::pos2(redo_rect.right() + 4., r.top()),
+                egui::pos2(value_rect.left() - 12., r.bottom()),
             );
             if minutes.width() > 26.0 {
                 paint_text(
@@ -1181,13 +1194,14 @@ impl CalculatorApp {
         );
         let mut tape_ui = child_ui(ui, tape_rect, "history");
         tape_ui.spacing_mut().item_spacing.y = 2.0;
-        self.tape(&mut tape_ui, tape_rect.height().max(0.0));
+        let column = self.tape(&mut tape_ui, tape_rect.height().max(0.0));
         self.total_bar(
             ui,
             egui::Rect::from_min_max(
                 egui::pos2(rect.left(), rect.bottom() - metrics.total_height),
                 rect.max,
             ),
+            column,
         );
     }
     fn controls(&mut self, ui: &mut egui::Ui, rect: egui::Rect, metrics: &Layout) {
@@ -1854,6 +1868,14 @@ mod cancellation_tests {
 mod history_alignment_tests {
     use super::*;
     fn positions(mode: Mode, right: bool) -> Vec<(String, egui::Rect)> {
+        history_rows(mode, right, false, 400.)
+    }
+    fn history_rows(
+        mode: Mode,
+        right: bool,
+        expanded: bool,
+        width: f32,
+    ) -> Vec<(String, egui::Rect)> {
         let ctx = egui::Context::default();
         configure_fonts(&ctx);
         let mut app = CalculatorApp {
@@ -1861,6 +1883,7 @@ mod history_alignment_tests {
             language: Language::German,
             ..Default::default()
         };
+        app.review.open = expanded;
         app.calculator.apply(Action::Mode(mode));
         let keys = if mode == Mode::Time {
             "145+1230="
@@ -1876,12 +1899,14 @@ mod history_alignment_tests {
                 egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::Pos2::ZERO,
-                        Vec2::new(400.0, 400.0),
+                        Vec2::new(width, 400.0),
                     )),
                     ..Default::default()
                 },
                 |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| app.tape(ui, 300.0));
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        app.history_panel(ui, ui.max_rect(), &layout(width, 400.))
+                    });
                 },
             );
             rows.clear();
@@ -1895,6 +1920,29 @@ mod history_alignment_tests {
             }
         }
         rows
+    }
+    #[test]
+    fn history_and_footer_share_minute_and_value_edges() {
+        for width in [320., 390., 844.] {
+            for expanded in [false, true] {
+                let rows = history_rows(Mode::Time, true, expanded, width);
+                for labels in [
+                    ["105 min", "750 min", "855 min"],
+                    ["1:45", "12:30", "14:15"],
+                ] {
+                    let edges: Vec<_> = rows
+                        .iter()
+                        .filter(|(label, _)| labels.contains(&label.as_str()))
+                        .map(|(_, rect)| rect.right())
+                        .collect();
+                    assert_eq!(edges.len(), 4, "Missing row or footer at {width}: {rows:?}");
+                    assert!(
+                        edges.iter().all(|edge| (edge - edges[0]).abs() < 1.),
+                        "Misaligned at {width}: {edges:?}"
+                    );
+                }
+            }
+        }
     }
     #[test]
     fn values_align_independently_of_history_column_position() {
