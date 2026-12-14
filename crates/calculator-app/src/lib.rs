@@ -502,6 +502,12 @@ impl CalculatorApp {
             }
         }
     }
+    fn copy_display(&mut self, ctx: &egui::Context) {
+        if !self.calculator.state().error {
+            ctx.copy_text(self.current_text());
+            self.message(ctx, self.language.text(Text::ValueCopied).into());
+        }
+    }
     fn keyboard(&mut self, ctx: &egui::Context) {
         if self.review.open {
             if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.review.edit.take().is_none()
@@ -536,6 +542,29 @@ impl CalculatorApp {
                 continue;
             }
             let action = match event {
+                egui::Event::Copy => {
+                    self.copy_display(ctx);
+                    None
+                }
+                egui::Event::Paste(text) => {
+                    if !self.paste_value(&text) {
+                        self.message(ctx, self.language.text(Text::Invalid).into());
+                    }
+                    None
+                }
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if modifiers.command && !modifiers.alt => match (key, modifiers.shift) {
+                    (egui::Key::Z, false) => Some(Action::Undo),
+                    (egui::Key::Y, false) | (egui::Key::Z, true) => {
+                        self.redo();
+                        None
+                    }
+                    _ => None,
+                },
                 egui::Event::Text(text) => {
                     for c in text.chars() {
                         if let Some(action) = Action::from_char(c) {
@@ -1298,10 +1327,8 @@ impl CalculatorApp {
                 egui::Sense::click(),
             )
             .clicked()
-            && !self.calculator.state().error
         {
-            ui.ctx().copy_text(text.clone());
-            self.message(ui.ctx(), self.language.text(Text::ValueCopied).into());
+            self.copy_display(ui.ctx());
         }
         paint_text(
             ui,
@@ -2523,5 +2550,84 @@ mod language_preference_tests {
         assert_eq!(app.current_text(), "Nicht definiert");
         app.set_language(Language::English, &ctx);
         assert_eq!(app.current_text(), "Undefined");
+    }
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use super::*;
+    use egui::{Event, Key, Modifiers};
+
+    fn key(key: Key, shift: bool) -> Event {
+        Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers {
+                shift,
+                ..Modifiers::COMMAND
+            },
+        }
+    }
+    fn send(app: &mut CalculatorApp, event: Event) -> egui::FullOutput {
+        headless_ui(
+            &egui::Context::default(),
+            egui::RawInput {
+                events: vec![event],
+                ..Default::default()
+            },
+            |ui| app.keyboard(ui.ctx()),
+        )
+    }
+
+    #[test]
+    fn paste_is_one_step_and_both_redo_bindings_restore_it() {
+        let mut app = CalculatorApp::default();
+        send(&mut app, Event::Text("100+15".into()));
+        send(&mut app, Event::Paste(" −1:20:30\n".into()));
+        let output = send(&mut app, Event::Copy);
+        assert!(
+            output.platform_output.commands.iter().any(
+                |cmd| matches!(cmd, egui::OutputCommand::CopyText(value) if value == "−1:20:30")
+            )
+        );
+        for redo in [key(Key::Y, false), key(Key::Z, true)] {
+            send(&mut app, key(Key::Z, false));
+            assert_eq!(app.current_text(), "0:15");
+            send(&mut app, redo);
+            assert_eq!(app.current_text(), "−1:20:30");
+        }
+        app.dispatch(Action::Equals);
+        assert_eq!(app.current_text(), "−0:20:30");
+    }
+
+    #[test]
+    fn localized_paste_and_invalid_input_preserve_history() {
+        let mut app = CalculatorApp::default();
+        assert!(app.paste_value("1,5 h"));
+        assert_eq!(app.current_text(), "1:30");
+        assert!(app.paste_value("45 min"));
+        assert_eq!(app.current_text(), "0:45");
+        app.dispatch(Action::Mode(Mode::Number));
+        assert!(app.paste_value("−1 234,56"));
+        for bad in ["12+3", "12\n34", "5:00", "1.2.3", "abc", &"9".repeat(65)] {
+            assert!(!app.paste_value(bad));
+            assert_eq!(app.calculator.state().entry, "-1234.56");
+        }
+        send(&mut app, key(Key::Z, false));
+        assert!(app.calculator.state().entry.is_empty());
+    }
+    #[test]
+    fn dialogs_do_not_change_the_calculation() {
+        let mut app = CalculatorApp::default();
+        assert!(app.paste_value("130"));
+        for settings in [true, false] {
+            app.settings_open = settings;
+            app.review.open = !settings;
+            send(&mut app, key(Key::Z, false));
+            send(&mut app, Event::Paste("500".into()));
+            assert_eq!(app.current_text(), "1:30");
+        }
     }
 }

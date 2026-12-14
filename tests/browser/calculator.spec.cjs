@@ -373,3 +373,24 @@ test('WebGL 2 fallback without WebGPU', async ({page}) => {
   );
   expect(hasWebGL2).toBe(true);
 });
+
+test('keyboard clipboard and history shortcuts', async ({page, context, browserName}) => {
+  test.skip(browserName !== 'chromium', 'Clipboard permissions require Chromium');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await ready(page);
+  const display = page.locator('#calculator-status');
+  await page.keyboard.type('130');
+  await expect(display).toContainText('1:30');
+  await page.keyboard.press('Control+c');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('1:30');
+  await page.keyboard.press('Delete');
+  await expect(display).toContainText('0:00');
+  await page.keyboard.press('Control+v');
+  await expect(display).toContainText('1:30');
+  for (const redo of ['Control+y', 'Control+Shift+z']) {
+    await page.keyboard.press('Control+z');
+    await expect(display).toContainText('0:00');
+    await page.keyboard.press(redo);
+    await expect(display).toContainText('1:30');
+  }
+});

@@ -24,6 +24,11 @@ button exports committed rows, including operators, seconds, formatted durations
 and check marks. Desktop exports go to Downloads (home directory if absent).
 The browser uses its normal download settings.
 
+Use Ctrl+Z to undo and Ctrl+Y or Ctrl+Shift+Z to redo. Ctrl+C copies the
+display. Ctrl+V replaces the current entry with one number or time in the active
+mode. Paste can be undone in one step. On macOS use Command instead of Ctrl.
+The history editor keeps its own text shortcuts.
+
 Tap the display to copy it. Use ± before or after entering a value. In time
 mode the arrows cycle between clock time, decimal hours and minutes without
 changing the calculation. Settings control the number of decimal places

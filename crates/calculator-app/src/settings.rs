@@ -305,6 +305,19 @@ impl CalculatorApp {
         ] {
             Self::settings_row(ui, label, key);
         }
+        for (label, key) in [
+            (Text::Undo, egui::Key::Z),
+            (Text::Redo, egui::Key::Y),
+            (Text::CopyValue, egui::Key::C),
+            (Text::PasteValue, egui::Key::V),
+        ] {
+            let shortcut = egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, key);
+            Self::settings_row(
+                ui,
+                self.language.text(label),
+                &ui.ctx().format_shortcut(&shortcut),
+            );
+        }
         ui.add_space(6.0);
         ui.label(
             RichText::new(self.language.text(Text::ShortcutHelp))

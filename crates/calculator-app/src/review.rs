@@ -100,7 +100,31 @@ impl CalculatorApp {
         t.checked.retain(|&i| i < now.steps.len());
         true
     }
-    fn redo(&mut self) {
+    // Validate the entire clipboard value before recording a single undo step.
+    pub(super) fn paste_value(&mut self, text: &str) -> bool {
+        let Some(entry) = clipboard_entry(text, self.calculator.mode) else {
+            return false;
+        };
+        let mut next = self.calculator.clone();
+        next.apply(Action::ClearEntry);
+        for c in entry.chars() {
+            let action = match c {
+                '-' => Action::Sign,
+                ':' | '.' => Action::Separator,
+                digit => Action::Digit(digit),
+            };
+            if !next.apply(action) {
+                return false;
+            }
+        }
+        let t = &mut self.review.modes[self.calculator.mode as usize];
+        t.record((self.calculator.state().clone(), t.checked.clone()));
+        t.checked.retain(|&i| i < next.state().steps.len());
+        self.calculator = next;
+        self.dirty = true;
+        true
+    }
+    pub(super) fn redo(&mut self) {
         let t = &mut self.review.modes[self.calculator.mode as usize];
         if let Some((state, checks)) = t.redo.pop() {
             t.undo.push_back((
@@ -440,4 +464,58 @@ fn export(csv: &str) -> std::io::Result<String> {
     let path = dir.join(format!("calculator-{stamp}.csv"));
     std::fs::File::create_new(&path)?.write_all(csv.as_bytes())?;
     Ok(path.display().to_string())
+}
+
+fn clipboard_entry(text: &str, mode: Mode) -> Option<String> {
+    let text = text.trim();
+    if text.len() > calculator_core::ENTRY_LIMIT * 2 {
+        return None;
+    }
+    let (value, unit) = if let Some(hours) = text.strip_suffix(" h") {
+        (hours, Some(3600.0))
+    } else if let Some(minutes) = text.strip_suffix(" min") {
+        (minutes, Some(60.0))
+    } else {
+        (text, None)
+    };
+    let value = value.replace('−', "-").replace(',', ".");
+    let unsigned = value.strip_prefix(['-', '+']).unwrap_or(&value);
+    if !unsigned.bytes().any(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    for (i, part) in unsigned.split(['.', ':']).enumerate() {
+        if i > 0 && part.is_empty() {
+            return None;
+        }
+        let mut groups = part.split(' ');
+        let first = groups.next()?;
+        if part.contains(' ') && !(1..=3).contains(&first.len()) {
+            return None;
+        }
+        if groups.any(|group| group.len() != 3) {
+            return None;
+        }
+        if !part.bytes().all(|b| b.is_ascii_digit() || b == b' ') {
+            return None;
+        }
+    }
+    let entry = value.trim_start_matches('+').replace(' ', "");
+    if entry.len() > calculator_core::ENTRY_LIMIT {
+        return None;
+    }
+    if let Some(scale) = unit {
+        let seconds = entry.parse::<f64>().ok()? * scale;
+        if mode != Mode::Time || seconds.abs() >= 3.6e12 {
+            return None;
+        }
+        return Some(
+            calculator_core::format_time(seconds)
+                .replace('−', "-")
+                .replace(' ', ""),
+        );
+    }
+    if mode == Mode::Number && entry.contains(':') || entry.contains('.') && entry.contains(':') {
+        return None;
+    }
+    Some(entry)
 }
