@@ -362,3 +362,14 @@ test('decimal separator overrides the language for hours and number input',async
  await page.mouse.click(200,498,{delay:50});
  await expect(status).toContainText('3,75');
 });
+
+test('WebGL 2 fallback without WebGPU', async ({page}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', {value: undefined});
+  });
+  await ready(page);
+  const hasWebGL2 = await page.locator('#calculator-canvas').evaluate(
+    canvas => canvas.getContext('webgl2') !== null
+  );
+  expect(hasWebGL2).toBe(true);
+});

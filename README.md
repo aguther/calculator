@@ -95,8 +95,9 @@ Do not create a first production tag before app acceptance.
 
 ## Differences and limitations
 
-All variants use an egui canvas. Browsers require WebAssembly, JavaScript and
-WebGL. The original HTML/CSS is not reused, so fonts, scrolling and touch gestures
+All variants use egui with wgpu. Browsers require WebAssembly, JavaScript
+and either WebGPU or WebGL 2. The web app prefers WebGPU and falls back to
+WebGL 2 when no WebGPU adapter is available. The original HTML/CSS is not reused, so fonts, scrolling and touch gestures
 can differ. The canvas provides an HTML live output and keyboard controls, but
 not the original DOM app's full semantic screen-reader interaction. Browser zoom
 and operating-system scaling are supported; installed iOS PWAs still need real

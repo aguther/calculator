@@ -43,10 +43,10 @@ fn main() {
             } else {
                 let message = match calculator::Language::system() {
                     calculator::Language::German => {
-                        "Calculator konnte nicht starten. Bitte WebGL aktivieren und neu laden."
+                        "Calculator konnte nicht starten. Bitte WebGPU oder WebGL 2 aktivieren und neu laden."
                     }
                     calculator::Language::English => {
-                        "Calculator could not start. Enable WebGL and reload."
+                        "Calculator could not start. Enable WebGPU or WebGL 2 and reload."
                     }
                 };
                 el.set_text_content(Some(message));

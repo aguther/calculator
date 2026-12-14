@@ -20,6 +20,12 @@ fn main() -> eframe::Result {
         "Calculator smoke",
         eframe::NativeOptions::default(),
         Box::new(|cc| {
+            let state = cc.wgpu_render_state.as_ref().expect("wgpu renderer");
+            let info = state.adapter.get_info();
+            println!(
+                "Renderer: {:?} / {} ({:?})",
+                info.backend, info.name, info.device_type
+            );
             Ok(Box::new(Smoke {
                 app: calculator::CalculatorApp::new(cc),
                 frames: 0,
